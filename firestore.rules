@@ -1,0 +1,395 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Primitive Helpers ───────────────────────────────────────────────────
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'sptifi944@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUrlOrEmpty(val) {
+      return val is string
+        && val.size() <= 1000
+        && (
+          val == ''
+          || val.matches('^https?://[^\\s]+$')
+          || val.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+        );
+    }
+
+    function isValidGenresList(genres) {
+      return genres is list
+        && genres.size() <= 8
+        && (genres.size() == 0 || (genres[0] is string && genres[0].size() >= 1 && genres[0].size() <= 40));
+    }
+
+    // ─── Validation Blueprints ───────────────────────────────────────────────
+
+    function isValidTitleShape(data) {
+      return data.keys().hasAll([
+          'title', 'originalTitle', 'mediaType', 'synopsis', 'year', 'rating',
+          'ageRating', 'runtimeLabel', 'genres', 'posterUrl', 'backdropUrl',
+          'trailerUrl', 'watchUrl', 'watchLabel', 'serverName', 'playbackMode',
+          'status', 'featuredHero', 'isTrending', 'isNewRelease', 'isOriginal',
+          'top10Rank', 'tmdbId', 'accentTone', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'originalTitle', 'mediaType', 'synopsis', 'year', 'rating',
+          'ageRating', 'runtimeLabel', 'genres', 'posterUrl', 'backdropUrl',
+          'trailerUrl', 'watchUrl', 'watchLabel', 'serverName', 'playbackMode',
+          'status', 'featuredHero', 'isTrending', 'isNewRelease', 'isOriginal',
+          'top10Rank', 'tmdbId', 'accentTone', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.originalTitle is string && data.originalTitle.size() <= 160
+        && data.mediaType in ['movie', 'series']
+        && data.synopsis is string && data.synopsis.size() <= 2000
+        && data.year is int && data.year >= 1888 && data.year <= 2100
+        && (data.rating is int || data.rating is float) && data.rating >= 0 && data.rating <= 10
+        && data.ageRating is string && data.ageRating.size() <= 16
+        && data.runtimeLabel is string && data.runtimeLabel.size() <= 48
+        && isValidGenresList(data.genres)
+        && isValidUrlOrEmpty(data.posterUrl)
+        && isValidUrlOrEmpty(data.backdropUrl)
+        && isValidUrlOrEmpty(data.trailerUrl)
+        && isValidUrlOrEmpty(data.watchUrl)
+        && data.watchLabel is string && data.watchLabel.size() >= 1 && data.watchLabel.size() <= 48
+        && data.serverName is string && data.serverName.size() <= 64
+        && data.playbackMode in ['default', 'native', 'embed', 'external']
+        && data.status in ['published', 'draft']
+        && data.featuredHero is bool
+        && data.isTrending is bool
+        && data.isNewRelease is bool
+        && data.isOriginal is bool
+        && data.top10Rank is int && data.top10Rank >= 0 && data.top10Rank <= 10
+        && data.tmdbId is int && data.tmdbId >= 0 && data.tmdbId <= 999999999
+        && data.accentTone in ['slate', 'emerald', 'crimson', 'amber']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTitleCreate(data) {
+      return isValidTitleShape(data)
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'appName', 'subtitle', 'announcementText', 'announcementEnabled',
+          'accentPalette', 'defaultPlaybackMode', 'showContinueWatching',
+          'showTrending', 'showNewReleases', 'showTop10', 'showOriginals',
+          'maintenanceMode', 'maintenanceMessage', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'appName', 'subtitle', 'announcementText', 'announcementEnabled',
+          'accentPalette', 'defaultPlaybackMode', 'showContinueWatching',
+          'showTrending', 'showNewReleases', 'showTop10', 'showOriginals',
+          'maintenanceMode', 'maintenanceMessage', 'updatedBy', 'updatedAt'
+        ])
+        && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60
+        && data.subtitle is string && data.subtitle.size() <= 140
+        && data.announcementText is string && data.announcementText.size() <= 280
+        && data.announcementEnabled is bool
+        && data.accentPalette in ['emerald', 'crimson', 'amber']
+        && data.defaultPlaybackMode in ['native', 'embed', 'external']
+        && data.showContinueWatching is bool
+        && data.showTrending is bool
+        && data.showNewReleases is bool
+        && data.showTop10 is bool
+        && data.showOriginals is bool
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminDoc(data, adminUid) {
+      return data.keys().hasAll(['uid', 'label', 'email', 'addedBy', 'addedAt'])
+        && data.keys().hasOnly(['uid', 'label', 'email', 'addedBy', 'addedAt'])
+        && isValidId(data.uid)
+        && data.uid == adminUid
+        && data.label is string && data.label.size() <= 80
+        && data.email is string && data.email.size() <= 160
+        && isValidId(data.addedBy)
+        && data.addedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLibraryItem(data, userId, titleId) {
+      return data.keys().hasAll([
+          'userId', 'titleId', 'inMyList', 'progressPercent',
+          'lastPositionSec', 'durationSec', 'lastWatchedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'titleId', 'inMyList', 'progressPercent',
+          'lastPositionSec', 'durationSec', 'lastWatchedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.titleId)
+        && data.titleId == titleId
+        && data.inMyList is bool
+        && (data.progressPercent is int || data.progressPercent is float)
+        && data.progressPercent >= 0 && data.progressPercent <= 100
+        && (data.lastPositionSec is int || data.lastPositionSec is float)
+        && data.lastPositionSec >= 0 && data.lastPositionSec <= 86400
+        && (data.durationSec is int || data.durationSec is float)
+        && data.durationSec >= 0 && data.durationSec <= 86400
+        && (data.lastWatchedAt == null || data.lastWatchedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ─── /titles/{titleId} ───────────────────────────────────────────────────
+
+    match /titles/{titleId} {
+      allow get: if isSignedIn()
+        && isValidId(titleId)
+        && (existing().status == 'published' || isAdmin());
+
+      allow list: if isSignedIn()
+        && (existing().status == 'published' || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(titleId)
+        && isValidTitleCreate(incoming())
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(titleId)
+        && isValidTitleShape(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          // Action: Quick link edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'watchUrl', 'watchLabel', 'serverName', 'playbackMode', 'updatedAt'
+          ])
+          // Action: Publish / draft toggle
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ])
+          // Action: Full catalog edit
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'originalTitle', 'mediaType', 'synopsis', 'year', 'rating',
+            'ageRating', 'runtimeLabel', 'genres', 'posterUrl', 'backdropUrl',
+            'trailerUrl', 'watchUrl', 'watchLabel', 'serverName', 'playbackMode',
+            'status', 'featuredHero', 'isTrending', 'isNewRelease', 'isOriginal',
+            'top10Rank', 'tmdbId', 'accentTone', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified()
+        && isValidId(titleId)
+        && isAdmin();
+    }
+
+    // ─── /settings/{settingId} ───────────────────────────────────────────────
+
+    match /settings/{settingId} {
+      allow get: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'global';
+
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidSettings(incoming())
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidSettings(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'appName', 'subtitle', 'announcementText', 'announcementEnabled',
+          'accentPalette', 'defaultPlaybackMode', 'showContinueWatching',
+          'showTrending', 'showNewReleases', 'showTop10', 'showOriginals',
+          'maintenanceMode', 'maintenanceMessage', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // ─── /admins/{adminUid} ──────────────────────────────────────────────────
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn()
+        && isValidId(adminUid)
+        && (request.auth.uid == adminUid || isAdmin());
+
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminDoc(incoming(), adminUid)
+        && incoming().addedBy == request.auth.uid
+        && incoming().addedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminDoc(incoming(), adminUid)
+        && incoming().uid == existing().uid
+        && incoming().addedBy == existing().addedBy
+        && incoming().addedAt == existing().addedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'email'])
+        && isAdmin();
+
+      allow delete: if isVerified()
+        && isValidId(adminUid)
+        && adminUid != request.auth.uid
+        && isAdmin();
+    }
+
+    // ─── /users/{userId} & /users/{userId}/library/{titleId} ─────────────────
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /library/{titleId} {
+        allow get: if isValidId(userId)
+          && isValidId(titleId)
+          && isOwner(userId)
+          && existing().userId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().userId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(titleId)
+          && isOwner(userId)
+          && isValidLibraryItem(incoming(), userId, titleId)
+          && (incoming().lastWatchedAt == null || incoming().lastWatchedAt == request.time)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/titles/$(titleId))
+          && (
+            get(/databases/$(database)/documents/titles/$(titleId)).data.status == 'published'
+            || isAdmin()
+          );
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(titleId)
+          && isOwner(userId)
+          && isValidLibraryItem(incoming(), userId, titleId)
+          && incoming().userId == existing().userId
+          && incoming().titleId == existing().titleId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action: Toggle favorite in Mi Lista
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['inMyList', 'updatedAt'])
+              && incoming().lastWatchedAt == existing().lastWatchedAt
+            )
+            // Action: Update playback progress
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'progressPercent', 'lastPositionSec', 'durationSec', 'lastWatchedAt', 'updatedAt'
+              ])
+              && (incoming().lastWatchedAt == null || incoming().lastWatchedAt == request.time)
+            )
+            // Action: Reset progress & toggle list together
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'inMyList', 'progressPercent', 'lastPositionSec', 'durationSec', 'lastWatchedAt', 'updatedAt'
+              ])
+              && (incoming().lastWatchedAt == null || incoming().lastWatchedAt == request.time)
+            )
+          );
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(titleId)
+          && isOwner(userId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}

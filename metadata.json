@@ -1,0 +1,8 @@
+{
+  "name": "CinePulse",
+  "description": "Catálogo de streaming en español con diseño oscuro cinematográfico, reproductor integrado MP4/HLS/embebido, Mi Lista privada y panel de administración con importador de TMDB.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

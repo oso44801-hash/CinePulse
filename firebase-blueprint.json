@@ -1,0 +1,381 @@
+{
+  "entities": {
+    "Title": {
+      "title": "Title",
+      "description": "Película o serie del catálogo de streaming con enlace de reproducción editable.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Título principal en español"
+        },
+        "originalTitle": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Título original"
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["movie", "series"],
+          "description": "Tipo de contenido"
+        },
+        "synopsis": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Sinopsis del título"
+        },
+        "year": {
+          "type": "integer",
+          "description": "Año de estreno (1888-2100)"
+        },
+        "rating": {
+          "type": "number",
+          "description": "Valoración media sobre 10"
+        },
+        "ageRating": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Clasificación por edad (TP, +7, +12, +16, +18)"
+        },
+        "runtimeLabel": {
+          "type": "string",
+          "maxLength": 48,
+          "description": "Duración o temporadas (p. ej. 2 h 14 min o 2 temporadas)"
+        },
+        "genres": {
+          "type": "array",
+          "description": "Lista de géneros (máximo 8)"
+        },
+        "posterUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "URL del póster vertical"
+        },
+        "backdropUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "URL del fondo panorámico 16:9"
+        },
+        "trailerUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "URL del tráiler"
+        },
+        "watchUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "URL del botón Ver"
+        },
+        "watchLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Texto del botón Ver"
+        },
+        "serverName": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Nombre visible del servidor de vídeo"
+        },
+        "playbackMode": {
+          "type": "string",
+          "enum": ["default", "native", "embed", "external"],
+          "description": "Modo de reproducción del botón Ver"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"],
+          "description": "Estado de publicación"
+        },
+        "featuredHero": {
+          "type": "boolean",
+          "description": "Incluir en el carrusel principal Hero"
+        },
+        "isTrending": {
+          "type": "boolean",
+          "description": "Incluir en la fila Tendencias"
+        },
+        "isNewRelease": {
+          "type": "boolean",
+          "description": "Incluir en la fila Estrenos"
+        },
+        "isOriginal": {
+          "type": "boolean",
+          "description": "Incluir en la fila Originales"
+        },
+        "top10Rank": {
+          "type": "integer",
+          "description": "Posición en Top 10 (0 si no aparece, 1-10 si aparece)"
+        },
+        "tmdbId": {
+          "type": "integer",
+          "description": "Identificador numérico en TMDB (0 si es manual)"
+        },
+        "accentTone": {
+          "type": "string",
+          "enum": ["slate", "emerald", "crimson", "amber"],
+          "description": "Tono visual de respaldo si no hay imagen"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del administrador creador (inmutable)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación del servidor (inmutable)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización del servidor"
+        }
+      },
+      "required": [
+        "title",
+        "originalTitle",
+        "mediaType",
+        "synopsis",
+        "year",
+        "rating",
+        "ageRating",
+        "runtimeLabel",
+        "genres",
+        "posterUrl",
+        "backdropUrl",
+        "trailerUrl",
+        "watchUrl",
+        "watchLabel",
+        "serverName",
+        "playbackMode",
+        "status",
+        "featuredHero",
+        "isTrending",
+        "isNewRelease",
+        "isOriginal",
+        "top10Rank",
+        "tmdbId",
+        "accentTone",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GlobalSettings": {
+      "title": "GlobalSettings",
+      "description": "Ajustes globales de CinePulse sincronizados en tiempo real.",
+      "type": "object",
+      "properties": {
+        "appName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "announcementText": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "announcementEnabled": {
+          "type": "boolean"
+        },
+        "accentPalette": {
+          "type": "string",
+          "enum": ["emerald", "crimson", "amber"]
+        },
+        "defaultPlaybackMode": {
+          "type": "string",
+          "enum": ["native", "embed", "external"]
+        },
+        "showContinueWatching": {
+          "type": "boolean"
+        },
+        "showTrending": {
+          "type": "boolean"
+        },
+        "showNewReleases": {
+          "type": "boolean"
+        },
+        "showTop10": {
+          "type": "boolean"
+        },
+        "showOriginals": {
+          "type": "boolean"
+        },
+        "maintenanceMode": {
+          "type": "boolean"
+        },
+        "maintenanceMessage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "appName",
+        "subtitle",
+        "announcementText",
+        "announcementEnabled",
+        "accentPalette",
+        "defaultPlaybackMode",
+        "showContinueWatching",
+        "showTrending",
+        "showNewReleases",
+        "showTop10",
+        "showOriginals",
+        "maintenanceMode",
+        "maintenanceMessage",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminDelegate": {
+      "title": "AdminDelegate",
+      "description": "Administrador delegado autorizado por UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "label", "email", "addedBy", "addedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Documento raíz privado del usuario para validar la subcolección Mi Lista.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Favorito y progreso de visualización privado de un usuario para un título.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "titleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inMyList": {
+          "type": "boolean"
+        },
+        "progressPercent": {
+          "type": "number"
+        },
+        "lastPositionSec": {
+          "type": "number"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "lastWatchedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "titleId",
+        "inMyList",
+        "progressPercent",
+        "lastPositionSec",
+        "durationSec",
+        "lastWatchedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/titles/{titleId}": {
+      "schema": { "$ref": "#/entities/Title" },
+      "description": "Catálogo global de películas y series. Solo el admin puede escribir; los usuarios autenticados solo leen publicados."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/GlobalSettings" },
+      "description": "Documento singleton global con identidad visual, paleta, aviso, secciones y modo mantenimiento."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminDelegate" },
+      "description": "UIDs de administradores delegados autorizados por un administrador."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Documento raíz privado por usuario autenticado."
+    },
+    "/users/{userId}/library/{titleId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Subcolección privada Mi Lista y progreso de visualización de cada usuario."
+    }
+  }
+}
