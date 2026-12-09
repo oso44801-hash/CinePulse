@@ -1,4 +1,4 @@
-import { auth } from '../firebase';
+import { getAdminToken } from './apiClient';
 import type { MediaType, TmdbDetail, TmdbSummary } from '../types';
 
 export interface TmdbStatus {
@@ -22,21 +22,18 @@ export class TmdbApiError extends Error {
   }
 }
 
-async function getAuthHeader(): Promise<string> {
-  const user = auth.currentUser;
-  if (!user) throw new TmdbApiError('Debes iniciar sesión como administrador.', 401);
-  const token = await user.getIdToken();
-  return `Bearer ${token}`;
-}
-
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const authorization = await getAuthHeader();
+  const token = getAdminToken();
+  if (!token) {
+    throw new TmdbApiError('Introduce tu PIN de administrador para consultar TMDB.', 401);
+  }
   const resp = await fetch(url, {
     ...init,
+    cache: 'no-store',
     headers: {
       Accept: 'application/json',
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      Authorization: authorization,
+      Authorization: `Bearer ${token}`,
       ...(init?.headers || {}),
     },
   });

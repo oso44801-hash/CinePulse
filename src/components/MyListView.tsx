@@ -42,7 +42,7 @@ export function MyListView({
           Mi Lista
         </h1>
         <p className="text-sm text-zinc-400">
-          Tus títulos guardados y progreso de visualización privados, sincronizados con tu cuenta.
+          Tus títulos guardados y progreso de visualización privados, guardados en este navegador.
         </p>
       </div>
 

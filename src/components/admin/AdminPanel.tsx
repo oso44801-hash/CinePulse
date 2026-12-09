@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import { Download, Film, KeyRound, Settings } from 'lucide-react';
-import type {
-  AccentPalette,
-  AdminDelegate,
-  GlobalSettings,
-  TitleFormInput,
-  TitleRecord,
-} from '../../types';
+import type { AccentPalette, GlobalSettings, TitleFormInput, TitleRecord } from '../../types';
 import { AdminCatalogTab } from './AdminCatalogTab';
 import { AdminTmdbTab } from './AdminTmdbTab';
 import { AdminSettingsTab } from './AdminSettingsTab';
@@ -17,9 +11,7 @@ export type AdminSection = 'catalog' | 'tmdb' | 'settings' | 'access';
 interface AdminPanelProps {
   titles: TitleRecord[];
   settings: GlobalSettings;
-  delegates: AdminDelegate[];
-  currentUid: string;
-  currentEmail: string;
+  envManagedPin: boolean;
   onCreateNew: () => void;
   onEditFull: (title: TitleRecord) => void;
   onEditLink: (title: TitleRecord) => void;
@@ -31,16 +23,18 @@ interface AdminPanelProps {
   onImportBatch: (inputs: TitleFormInput[]) => Promise<number>;
   onSaveSettings: (next: Omit<GlobalSettings, 'updatedBy' | 'updatedAtMs'>) => Promise<void>;
   onPreviewPalette: (palette: AccentPalette) => void;
-  onAddDelegate: (uid: string, label: string, email: string) => Promise<void>;
-  onRemoveDelegate: (uid: string) => Promise<void>;
+  onChangePin: (currentPin: string, newPin: string, confirmPin: string) => Promise<void>;
+  onImportBackup: (payload: {
+    titles: Partial<TitleRecord>[];
+    settings?: Partial<GlobalSettings>;
+    replace?: boolean;
+  }) => Promise<number>;
 }
 
 export function AdminPanel({
   titles,
   settings,
-  delegates,
-  currentUid,
-  currentEmail,
+  envManagedPin,
   onCreateNew,
   onEditFull,
   onEditLink,
@@ -52,8 +46,8 @@ export function AdminPanel({
   onImportBatch,
   onSaveSettings,
   onPreviewPalette,
-  onAddDelegate,
-  onRemoveDelegate,
+  onChangePin,
+  onImportBackup,
 }: AdminPanelProps) {
   const [section, setSection] = useState<AdminSection>('catalog');
   const existingTmdbIds = new Set(titles.map((t) => t.tmdbId).filter((id) => id > 0));
@@ -62,7 +56,7 @@ export function AdminPanel({
     { id: 'catalog', label: 'Catálogo', icon: Film },
     { id: 'tmdb', label: 'TMDB', icon: Download },
     { id: 'settings', label: 'Ajustes globales', icon: Settings },
-    { id: 'access', label: 'Accesos y Nube', icon: KeyRound },
+    { id: 'access', label: 'PIN y Nube', icon: KeyRound },
   ];
 
   return (
@@ -77,7 +71,10 @@ export function AdminPanel({
           </p>
         </div>
 
-        <nav aria-label="Secciones de administración" className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <nav
+          aria-label="Secciones de administración"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = section === tab.id;
@@ -132,11 +129,11 @@ export function AdminPanel({
 
       {section === 'access' && (
         <AdminAccessTab
-          currentUid={currentUid}
-          currentEmail={currentEmail}
-          delegates={delegates}
-          onAddDelegate={onAddDelegate}
-          onRemoveDelegate={onRemoveDelegate}
+          envManagedPin={envManagedPin}
+          titles={titles}
+          settings={settings}
+          onChangePin={onChangePin}
+          onImportBackup={onImportBackup}
         />
       )}
     </div>

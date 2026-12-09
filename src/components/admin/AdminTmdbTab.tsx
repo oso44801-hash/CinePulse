@@ -264,7 +264,7 @@ export function AdminTmdbTab({
       });
       setPickedDetail(null);
     } catch (err) {
-      setSingleErr(err instanceof Error ? err.message : 'No se pudo guardar en Firestore.');
+      setSingleErr(err instanceof Error ? err.message : 'No se pudo guardar en el catálogo.');
     } finally {
       setSingleSaving(false);
     }
@@ -807,7 +807,7 @@ export function AdminTmdbTab({
                   )}
                   <span>
                     {batchSaving
-                      ? 'Guardando en Firestore...'
+                      ? 'Guardando en el catálogo...'
                       : `Guardar ${selectedCount} en catálogo`}
                   </span>
                 </button>

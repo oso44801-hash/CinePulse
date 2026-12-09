@@ -1,33 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { Database, Loader2, LogOut, Megaphone, Plus, ShieldAlert } from 'lucide-react';
-import { auth, isQuotaError } from './firebase';
+import { Database, Loader2, Lock, Megaphone, Plus, ShieldAlert } from 'lucide-react';
 import {
-  addAdminDelegate,
-  batchCreateTitles,
-  checkDelegatedAdmin,
-  createTitle,
-  ensureUserRootDoc,
-  removeAdminDelegate,
-  removeTitle,
-  saveGlobalSettings,
-  saveWatchProgress,
-  seedSampleCatalog,
-  subscribeAdminDelegates,
-  subscribeSettings,
-  subscribeTitles,
-  subscribeUserLibrary,
-  toggleMyListItem,
-  toggleTitleStatus,
-  updateTitleFull,
-  updateTitleQuickLink,
-} from './services/firestoreService';
+  apiBatchCreateTitles,
+  apiCreateTitle,
+  apiDeleteTitle,
+  apiImportBackup,
+  apiSaveGlobalSettings,
+  apiSeedSampleCatalog,
+  apiToggleTitleStatus,
+  apiUpdateQuickLink,
+  apiUpdateTitleFull,
+  changeAdminPin,
+  claimAdminPin,
+  fetchAdminCatalog,
+  fetchBootstrap,
+  loginAdminPin,
+  setAdminToken,
+  setOnUnauthorized,
+} from './services/apiClient';
+import {
+  loadLocalLibrary,
+  toggleLocalMyList,
+  updateLocalWatchProgress,
+} from './services/localLibrary';
 import {
   DEFAULT_SETTINGS,
-  PRIMARY_ADMIN_EMAIL,
   resolvePlaybackMode,
   type AccentPalette,
-  type AdminDelegate,
   type AppTab,
   type DefaultPlaybackMode,
   type GlobalSettings,
@@ -36,7 +35,6 @@ import {
   type TitleFormInput,
   type TitleRecord,
 } from './types';
-import { AuthGate } from './components/AuthGate';
 import { TopBar } from './components/TopBar';
 import { HeroCarousel } from './components/HeroCarousel';
 import { ContentRow } from './components/ContentRow';
@@ -45,6 +43,7 @@ import { MyListView } from './components/MyListView';
 import { TitleDetailModal } from './components/TitleDetailModal';
 import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { Footer } from './components/Footer';
+import { AdminPinModal } from './components/AdminPinModal';
 import { AdminPanel } from './components/admin/AdminPanel';
 import { AdminTitleEditorModal } from './components/admin/AdminTitleEditorModal';
 import { QuickLinkModal } from './components/admin/QuickLinkModal';
@@ -56,18 +55,18 @@ interface ToastState {
 }
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [roleReady, setRoleReady] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
   const [isAdmin, setIsAdmin] = useState(false);
+  const [pinConfigured, setPinConfigured] = useState(false);
+  const [envManagedPin, setEnvManagedPin] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
 
   const [settings, setSettings] = useState<GlobalSettings>(DEFAULT_SETTINGS);
   const [previewPalette, setPreviewPalette] = useState<AccentPalette | null>(null);
   const [titles, setTitles] = useState<TitleRecord[]>([]);
-  const [titlesLoaded, setTitlesLoaded] = useState(false);
-  const [library, setLibrary] = useState<Record<string, LibraryItem>>({});
-  const [delegates, setDelegates] = useState<AdminDelegate[]>([]);
-  const [fatalError, setFatalError] = useState<Error | null>(null);
+  const [library, setLibrary] = useState<Record<string, LibraryItem>>(() => loadLocalLibrary());
 
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [scrolled, setScrolled] = useState(false);
@@ -96,11 +95,51 @@ export default function App() {
     }, 3600);
   }, []);
 
-  if (fatalError) {
-    throw fatalError;
-  }
+  const refreshPublic = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const data = await fetchBootstrap();
+      setSettings(data.settings);
+      setTitles(data.titles);
+      setPinConfigured(data.auth.pinConfigured);
+      setEnvManagedPin(data.auth.envManaged);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'No se pudo cargar el catálogo.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  // Track scroll for translucent TopBar
+  // Initial load + gentle refresh on window focus when browsing as visitor
+  useEffect(() => {
+    void refreshPublic(true);
+  }, [refreshPublic]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      if (!isAdmin) {
+        void refreshPublic(false);
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [isAdmin, refreshPublic]);
+
+  // Handle expired server admin session cleanly
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      setIsAdmin(false);
+      setActiveTab((prev) => (prev === 'admin' ? 'home' : prev));
+      setEditorTarget({ open: false, title: null });
+      setQuickLinkTarget(null);
+      notify('Tu sesión de administrador expiró. Vuelve a introducir tu PIN.', 'error');
+      void refreshPublic(false);
+    });
+    return () => setOnUnauthorized(null);
+  }, [notify, refreshPublic]);
+
+  // Scroll detection for translucent TopBar
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
@@ -118,128 +157,13 @@ export default function App() {
     document.title = `${settings.appName || 'CinePulse'} — Catálogo de streaming`;
   }, [settings.appName]);
 
-  // Clear preview palette when leaving admin
   useEffect(() => {
     if (activeTab !== 'admin' && previewPalette) {
       setPreviewPalette(null);
     }
   }, [activeTab, previewPalette]);
 
-  // Firebase Auth listener & role verification
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-      setTitlesLoaded(false);
-
-      if (!nextUser) {
-        setIsAdmin(false);
-        setRoleReady(true);
-        setTitles([]);
-        setLibrary({});
-        setDelegates([]);
-        setActiveTab('home');
-        return;
-      }
-
-      setRoleReady(false);
-      try {
-        await ensureUserRootDoc(nextUser.uid, nextUser.displayName || nextUser.email || 'Usuario');
-        const emailLower = (nextUser.email || '').toLowerCase();
-        if (nextUser.emailVerified && emailLower === PRIMARY_ADMIN_EMAIL) {
-          setIsAdmin(true);
-        } else if (nextUser.emailVerified) {
-          const delegated = await checkDelegatedAdmin(nextUser.uid);
-          setIsAdmin(delegated);
-        } else {
-          setIsAdmin(false);
-        }
-      } catch (err) {
-        if (isQuotaError(err)) {
-          setFatalError(err instanceof Error ? err : new Error(String(err)));
-        } else {
-          console.error(err);
-          setIsAdmin(false);
-        }
-      } finally {
-        setRoleReady(true);
-      }
-    });
-    return unsub;
-  }, []);
-
-  // Keep non-admins off Admin tab
-  useEffect(() => {
-    if (roleReady && !isAdmin && activeTab === 'admin') {
-      setActiveTab('home');
-    }
-  }, [roleReady, isAdmin, activeTab]);
-
-  // Live Firestore subscriptions (strictly gated on authReady & roleReady)
-  const uid = user?.uid || '';
-
-  useEffect(() => {
-    if (!authReady || !uid) return;
-    const unsubSettings = subscribeSettings(
-      (s) => {
-        setSettings(s);
-        setPreviewPalette(null);
-      },
-      (err) => {
-        if (isQuotaError(err)) setFatalError(err);
-        else notify('No se pudieron sincronizar los ajustes globales.', 'error');
-      },
-    );
-    return unsubSettings;
-  }, [authReady, uid, notify]);
-
-  useEffect(() => {
-    if (!authReady || !roleReady || !uid) return;
-    const unsubTitles = subscribeTitles(
-      isAdmin,
-      (items) => {
-        setTitles(items);
-        setTitlesLoaded(true);
-      },
-      (err) => {
-        if (isQuotaError(err)) setFatalError(err);
-        else {
-          setTitlesLoaded(true);
-          notify('Error al cargar el catálogo desde Firestore.', 'error');
-        }
-      },
-    );
-    return unsubTitles;
-  }, [authReady, roleReady, uid, isAdmin, notify]);
-
-  useEffect(() => {
-    if (!authReady || !roleReady || !uid) return;
-    const unsubLib = subscribeUserLibrary(
-      uid,
-      (map) => setLibrary(map),
-      (err) => {
-        if (isQuotaError(err)) setFatalError(err);
-        else notify('No se pudo cargar tu lista privada.', 'error');
-      },
-    );
-    return unsubLib;
-  }, [authReady, roleReady, uid, notify]);
-
-  useEffect(() => {
-    if (!authReady || !roleReady || !uid || !isAdmin) {
-      setDelegates([]);
-      return;
-    }
-    const unsubAdmins = subscribeAdminDelegates(
-      (list) => setDelegates(list),
-      (err) => {
-        if (isQuotaError(err)) setFatalError(err);
-      },
-    );
-    return unsubAdmins;
-  }, [authReady, roleReady, uid, isAdmin]);
-
-  // Derived viewer catalog (published only)
+  // Derived published catalog for viewer pages
   const publishedTitles = useMemo(
     () => titles.filter((t) => t.status === 'published'),
     [titles],
@@ -286,11 +210,45 @@ export default function App() {
     [detailTitleId, titles],
   );
 
-  // Handlers
-  async function handleSignOut() {
-    await signOut(auth);
+  // Admin PIN handlers
+  async function enterAdminState(envManaged: boolean, message: string) {
+    setIsAdmin(true);
+    setPinConfigured(true);
+    setEnvManagedPin(envManaged);
+    const full = await fetchAdminCatalog();
+    setTitles(full.titles);
+    setSettings(full.settings);
+    setActiveTab('admin');
+    notify(message);
   }
 
+  async function handleClaimPin(pin: string, confirmPin: string) {
+    const res = await claimAdminPin(pin, confirmPin);
+    await enterAdminState(res.envManaged, 'PIN creado y panel de administración desbloqueado.');
+  }
+
+  async function handleLoginPin(pin: string) {
+    const res = await loginAdminPin(pin);
+    await enterAdminState(res.envManaged, 'Modo administrador activado.');
+  }
+
+  function handleLockAdmin() {
+    setAdminToken(null);
+    setIsAdmin(false);
+    setPreviewPalette(null);
+    setEditorTarget({ open: false, title: null });
+    setQuickLinkTarget(null);
+    if (activeTab === 'admin') setActiveTab('home');
+    void refreshPublic(false);
+    notify('Sesión de administrador cerrada.');
+  }
+
+  async function handleChangePin(currentPin: string, newPin: string, confirmPin: string) {
+    await changeAdminPin(currentPin, newPin, confirmPin);
+    notify('PIN actualizado.');
+  }
+
+  // Viewer playback & local Mi Lista handlers
   function handlePlayTitle(title: TitleRecord) {
     const effective = resolvePlaybackMode(title.playbackMode, settings.defaultPlaybackMode);
     if (effective === 'external') {
@@ -301,62 +259,52 @@ export default function App() {
   }
 
   function handleExternalLaunch(title: TitleRecord) {
-    if (!uid) return;
-    const current = library[title.id];
-    if (!current || current.progressPercent < 5) {
-      void saveWatchProgress(uid, title.id, current, {
+    setLibrary((prev) => {
+      const current = prev[title.id];
+      if (current && current.progressPercent >= 5) return prev;
+      return updateLocalWatchProgress(prev, title.id, {
         progressPercent: 10,
         lastPositionSec: 0,
         durationSec: 0,
-      }).catch(() => {});
-    }
+      });
+    });
   }
 
-  async function handleToggleList(title: TitleRecord) {
-    if (!uid) return;
-    try {
-      const added = await toggleMyListItem(uid, title.id, library[title.id]);
+  function handleToggleList(title: TitleRecord) {
+    setLibrary((prev) => {
+      const { next, added } = toggleLocalMyList(prev, title.id);
       notify(added ? `«${title.title}» añadido a Mi Lista.` : `«${title.title}» quitado de Mi Lista.`);
-    } catch (err) {
-      if (isQuotaError(err)) setFatalError(err instanceof Error ? err : new Error(String(err)));
-      else notify('No se pudo actualizar Mi Lista.', 'error');
-    }
+      return next;
+    });
   }
 
-  async function handleResetProgress(title: TitleRecord) {
-    if (!uid) return;
-    try {
-      await saveWatchProgress(uid, title.id, library[title.id], {
+  function handleResetProgress(title: TitleRecord) {
+    setLibrary((prev) =>
+      updateLocalWatchProgress(prev, title.id, {
         progressPercent: 0,
         lastPositionSec: 0,
         durationSec: 0,
-      });
-      notify(`Progreso borrado para «${title.title}».`);
-    } catch {
-      notify('No se pudo borrar el progreso.', 'error');
-    }
+      }),
+    );
+    notify(`Progreso borrado para «${title.title}».`);
   }
 
-  async function handleSaveProgress(
+  function handleSaveProgress(
     title: TitleRecord,
     progress: { progressPercent: number; lastPositionSec: number; durationSec: number },
   ) {
-    if (!uid) return;
-    try {
-      await saveWatchProgress(uid, title.id, library[title.id], progress);
-    } catch (err) {
-      if (isQuotaError(err)) setFatalError(err instanceof Error ? err : new Error(String(err)));
-    }
+    setLibrary((prev) => updateLocalWatchProgress(prev, title.id, progress));
   }
 
-  // Admin handlers
+  // Admin CRUD handlers
   async function handleSaveTitle(data: TitleFormInput, existingId?: string) {
-    if (!uid) return;
     if (existingId) {
-      await updateTitleFull(existingId, data);
+      const res = await apiUpdateTitleFull(existingId, data);
+      setTitles(res.titles);
       notify(`«${data.title}» actualizado.`);
     } else {
-      await createTitle(data, uid);
+      const res = await apiCreateTitle(data);
+      setTitles(res.titles);
       notify(`«${data.title}» añadido al catálogo.`);
     }
   }
@@ -366,99 +314,104 @@ export default function App() {
     titleName: string,
     fields: { watchUrl: string; watchLabel: string; serverName: string; playbackMode: PlaybackMode },
   ) {
-    await updateTitleQuickLink(id, fields);
+    const res = await apiUpdateQuickLink(id, fields);
+    setTitles(res.titles);
     notify(`Enlace de «${titleName}» guardado.`);
   }
 
   async function handleDuplicateTitle(title: TitleRecord) {
-    if (!uid) return;
-    await createTitle(
-      {
-        title: `${title.title} (copia)`,
-        originalTitle: title.originalTitle,
-        mediaType: title.mediaType,
-        synopsis: title.synopsis,
-        year: title.year,
-        rating: title.rating,
-        ageRating: title.ageRating,
-        runtimeLabel: title.runtimeLabel,
-        genres: title.genres,
-        posterUrl: title.posterUrl,
-        backdropUrl: title.backdropUrl,
-        trailerUrl: title.trailerUrl,
-        watchUrl: title.watchUrl,
-        watchLabel: title.watchLabel,
-        serverName: title.serverName,
-        playbackMode: title.playbackMode,
-        status: 'draft',
-        featuredHero: false,
-        isTrending: false,
-        isNewRelease: false,
-        isOriginal: title.isOriginal,
-        top10Rank: 0,
-        tmdbId: title.tmdbId,
-        accentTone: title.accentTone,
-      },
-      uid,
-    );
+    const res = await apiCreateTitle({
+      title: `${title.title} (copia)`,
+      originalTitle: title.originalTitle,
+      mediaType: title.mediaType,
+      synopsis: title.synopsis,
+      year: title.year,
+      rating: title.rating,
+      ageRating: title.ageRating,
+      runtimeLabel: title.runtimeLabel,
+      genres: title.genres,
+      posterUrl: title.posterUrl,
+      backdropUrl: title.backdropUrl,
+      trailerUrl: title.trailerUrl,
+      watchUrl: title.watchUrl,
+      watchLabel: title.watchLabel,
+      serverName: title.serverName,
+      playbackMode: title.playbackMode,
+      status: 'draft',
+      featuredHero: false,
+      isTrending: false,
+      isNewRelease: false,
+      isOriginal: title.isOriginal,
+      top10Rank: 0,
+      tmdbId: title.tmdbId,
+      accentTone: title.accentTone,
+    });
+    setTitles(res.titles);
     notify(`Copia en borrador creada para «${title.title}».`);
   }
 
   async function handleToggleStatus(title: TitleRecord) {
     const next = title.status === 'published' ? 'draft' : 'published';
-    await toggleTitleStatus(title.id, next);
-    notify(next === 'published' ? `«${title.title}» publicado.` : `«${title.title}» ocultado como borrador.`);
+    const res = await apiToggleTitleStatus(title.id, next);
+    setTitles(res.titles);
+    notify(
+      next === 'published'
+        ? `«${title.title}» publicado.`
+        : `«${title.title}» ocultado como borrador.`,
+    );
   }
 
   async function handleDeleteTitle(title: TitleRecord) {
-    await removeTitle(title.id);
+    const res = await apiDeleteTitle(title.id);
+    setTitles(res.titles);
     if (detailTitleId === title.id) setDetailTitleId(null);
     notify(`«${title.title}» eliminado.`);
   }
 
   async function handleSeedSamples() {
-    if (!uid) return;
-    const count = await seedSampleCatalog(uid);
+    const res = await apiSeedSampleCatalog();
+    setTitles(res.titles);
     notify(
-      count > 0
-        ? `Se cargaron ${count} títulos de ejemplo listos para probar y editar.`
+      res.added > 0
+        ? `Se cargaron ${res.added} títulos de ejemplo listos para probar y editar.`
         : 'Los 8 títulos de ejemplo ya están en tu catálogo.',
     );
   }
 
   async function handleImportSingleTmdb(input: TitleFormInput) {
-    if (!uid) return;
-    await createTitle(input, uid);
+    const res = await apiCreateTitle(input);
+    setTitles(res.titles);
     notify(`«${input.title}» importado desde TMDB.`);
   }
 
   async function handleImportBatchTmdb(inputs: TitleFormInput[]): Promise<number> {
-    if (!uid) return 0;
-    const count = await batchCreateTitles(inputs, uid);
-    notify(`${count} ${count === 1 ? 'título importado' : 'títulos importados'} en Firestore.`);
-    return count;
+    const res = await apiBatchCreateTitles(inputs);
+    setTitles(res.titles);
+    notify(`${res.created} ${res.created === 1 ? 'título importado' : 'títulos importados'}.`);
+    return res.created;
+  }
+
+  async function handleImportBackup(payload: {
+    titles: Partial<TitleRecord>[];
+    settings?: Partial<GlobalSettings>;
+    replace?: boolean;
+  }): Promise<number> {
+    const res = await apiImportBackup(payload);
+    setTitles(res.titles);
+    setSettings(res.settings);
+    notify(`Respaldo importado (${res.imported} títulos).`);
+    return res.imported;
   }
 
   async function handleSaveSettings(next: Omit<GlobalSettings, 'updatedBy' | 'updatedAtMs'>) {
-    if (!uid) return;
-    await saveGlobalSettings(next, uid);
+    const res = await apiSaveGlobalSettings(next);
+    setSettings(res.settings);
     setPreviewPalette(null);
-    notify('Ajustes globales sincronizados en tiempo real.');
+    notify('Ajustes globales guardados.');
   }
 
-  async function handleAddDelegate(delegateUid: string, label: string, email: string) {
-    if (!uid) return;
-    await addAdminDelegate(delegateUid, label, email, uid);
-    notify('Administrador delegado autorizado.');
-  }
-
-  async function handleRemoveDelegate(delegateUid: string) {
-    await removeAdminDelegate(delegateUid);
-    notify('Acceso delegado revocado.');
-  }
-
-  // Boot loading state
-  if (!authReady || (user && !roleReady)) {
+  // Initial boot screen
+  if (loading) {
     return (
       <div className="min-h-screen bg-[#07080A] flex items-center justify-center gap-3 text-sm text-zinc-400">
         <Loader2 className="w-5 h-5 animate-spin text-[var(--accent)]" />
@@ -467,12 +420,26 @@ export default function App() {
     );
   }
 
-  // Unauthenticated gate
-  if (!user) {
-    return <AuthGate appName={settings.appName} />;
+  // Hard load failure
+  if (loadError && titles.length === 0) {
+    return (
+      <div className="min-h-screen bg-[#07080A] text-[#F3F4F6] flex items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full rounded-2xl bg-[#0F1219] border border-white/10 p-8 space-y-4">
+          <h1 className="font-display text-2xl font-bold text-white">No se pudo conectar</h1>
+          <p className="text-sm text-zinc-400">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void refreshPublic(true)}
+            className="px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-semibold cursor-pointer"
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
   }
 
-  // Maintenance gate for non-admins
+  // Maintenance gate for visitors (with discreet Admin PIN button)
   if (settings.maintenanceMode && !isAdmin) {
     return (
       <div className="min-h-screen bg-[#07080A] text-[#F3F4F6] flex flex-col items-center justify-center p-6 text-center">
@@ -487,13 +454,22 @@ export default function App() {
           </p>
           <button
             type="button"
-            onClick={() => void handleSignOut()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/18 text-sm font-medium text-white cursor-pointer"
+            onClick={() => setPinModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-zinc-200 cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
-            Cerrar sesión
+            <Lock className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+            <span>Acceso administrador</span>
           </button>
         </div>
+
+        {pinModalOpen && (
+          <AdminPinModal
+            pinConfigured={pinConfigured}
+            onClose={() => setPinModalOpen(false)}
+            onClaimPin={handleClaimPin}
+            onLoginPin={handleLoginPin}
+          />
+        )}
       </div>
     );
   }
@@ -515,8 +491,9 @@ export default function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         isAdmin={isAdmin}
-        user={user}
-        onSignOut={() => void handleSignOut()}
+        pinConfigured={pinConfigured}
+        onOpenAdminPin={() => setPinModalOpen(true)}
+        onLockAdmin={handleLockAdmin}
         scrolled={scrolled}
       />
 
@@ -527,7 +504,7 @@ export default function App() {
             <div className="max-w-[1400px] mx-auto px-5 md:px-10 py-2.5 flex items-center justify-between gap-4 text-xs text-amber-200">
               <span className="inline-flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
-                Modo mantenimiento activo: solo los administradores pueden acceder ahora mismo.
+                Modo mantenimiento activo: solo tú puedes ver el catálogo mientras esté desbloqueado.
               </span>
               <button
                 type="button"
@@ -543,12 +520,7 @@ export default function App() {
         {/* HOME VIEW */}
         {activeTab === 'home' && (
           <div>
-            {!titlesLoaded ? (
-              <div className="min-h-[75vh] flex items-center justify-center gap-3 text-sm text-zinc-400">
-                <Loader2 className="w-5 h-5 animate-spin text-[var(--accent)]" />
-                <span>Sincronizando catálogo...</span>
-              </div>
-            ) : publishedTitles.length === 0 ? (
+            {publishedTitles.length === 0 ? (
               <section className="max-w-[1400px] mx-auto px-5 md:px-10 pt-32 pb-20">
                 <div className="max-w-2xl rounded-2xl bg-[#0D1016] border border-white/10 p-8 sm:p-12 space-y-6">
                   <p className="text-xs font-semibold text-[var(--accent-text)]">
@@ -557,48 +529,63 @@ export default function App() {
                   <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
                     {isAdmin
                       ? `Bienvenido a ${settings.appName}`
-                      : 'El catálogo se está preparando'}
+                      : !pinConfigured
+                        ? `Estrena ${settings.appName} en un paso`
+                        : 'El catálogo se está preparando'}
                   </h1>
                   <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
                     {isAdmin
                       ? 'Aún no hay títulos publicados. Añade tu primer título manualmente, importa fichas en español desde TMDB o carga 8 ejemplos listos para probar el reproductor y editar sus enlaces.'
-                      : 'Todavía no hay películas ni series publicadas. Vuelve más tarde.'}
+                      : !pinConfigured
+                        ? 'Crea tu PIN de administrador para desbloquear el panel, cargar 8 ejemplos de prueba o importar tus películas y series desde TMDB. Los visitantes entrarán directo sin iniciar sesión.'
+                        : 'Todavía no hay películas ni series publicadas. Si eres el administrador, entra con tu PIN para añadir contenido.'}
                   </p>
-                  {isAdmin && (
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    {isAdmin ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setEditorTarget({ open: true, title: null })}
+                          className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-sm font-semibold cursor-pointer whitespace-nowrap"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Añadir primer título
+                        </button>
+                        <button
+                          type="button"
+                          disabled={seedingHero}
+                          onClick={async () => {
+                            setSeedingHero(true);
+                            try {
+                              await handleSeedSamples();
+                            } finally {
+                              setSeedingHero(false);
+                            }
+                          }}
+                          className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 text-sm font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60"
+                        >
+                          <Database className="w-4 h-4" />
+                          {seedingHero ? 'Cargando ejemplos...' : 'Cargar 8 ejemplos'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('admin')}
+                          className="px-4 py-3 rounded-lg bg-white/8 hover:bg-white/15 text-sm font-medium text-zinc-200 cursor-pointer whitespace-nowrap"
+                        >
+                          Ir a Panel Admin
+                        </button>
+                      </>
+                    ) : (
                       <button
                         type="button"
-                        onClick={() => setEditorTarget({ open: true, title: null })}
+                        onClick={() => setPinModalOpen(true)}
                         className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-sm font-semibold cursor-pointer whitespace-nowrap"
                       >
-                        <Plus className="w-4 h-4" />
-                        Añadir primer título
+                        <Lock className="w-4 h-4" />
+                        <span>{pinConfigured ? 'Entrar con PIN Admin' : 'Crear PIN de administrador'}</span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={seedingHero}
-                        onClick={async () => {
-                          setSeedingHero(true);
-                          try {
-                            await handleSeedSamples();
-                          } finally {
-                            setSeedingHero(false);
-                          }
-                        }}
-                        className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 text-sm font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60"
-                      >
-                        <Database className="w-4 h-4" />
-                        {seedingHero ? 'Cargando ejemplos...' : 'Cargar 8 ejemplos'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('admin')}
-                        className="px-4 py-3 rounded-lg bg-white/8 hover:bg-white/15 text-sm font-medium text-zinc-200 cursor-pointer whitespace-nowrap"
-                      >
-                        Ir a Panel Admin
-                      </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               </section>
             ) : (
@@ -610,7 +597,7 @@ export default function App() {
                   onPlay={handlePlayTitle}
                   onExternalLaunch={handleExternalLaunch}
                   onOpenDetail={(t) => setDetailTitleId(t.id)}
-                  onToggleList={(t) => void handleToggleList(t)}
+                  onToggleList={handleToggleList}
                 />
 
                 {/* Optional global announcement banner */}
@@ -704,20 +691,18 @@ export default function App() {
             library={library}
             onSelect={(t) => setDetailTitleId(t.id)}
             onPlay={handlePlayTitle}
-            onToggleList={(t) => void handleToggleList(t)}
-            onResetProgress={(t) => void handleResetProgress(t)}
+            onToggleList={handleToggleList}
+            onResetProgress={handleResetProgress}
             onGoExplore={() => setActiveTab('explore')}
           />
         )}
 
-        {/* ADMIN VIEW (strictly guarded) */}
+        {/* ADMIN VIEW (strictly guarded by server-verified PIN session) */}
         {activeTab === 'admin' && isAdmin && (
           <AdminPanel
             titles={titles}
             settings={settings}
-            delegates={delegates}
-            currentUid={user.uid}
-            currentEmail={user.email || ''}
+            envManagedPin={envManagedPin}
             onCreateNew={() => setEditorTarget({ open: true, title: null })}
             onEditFull={(t) => setEditorTarget({ open: true, title: t })}
             onEditLink={(t) => setQuickLinkTarget(t)}
@@ -729,13 +714,23 @@ export default function App() {
             onImportBatch={handleImportBatchTmdb}
             onSaveSettings={handleSaveSettings}
             onPreviewPalette={(p) => setPreviewPalette(p)}
-            onAddDelegate={handleAddDelegate}
-            onRemoveDelegate={handleRemoveDelegate}
+            onChangePin={handleChangePin}
+            onImportBackup={handleImportBackup}
           />
         )}
       </main>
 
       <Footer appName={settings.appName} subtitle={settings.subtitle} />
+
+      {/* Admin PIN modal */}
+      {pinModalOpen && (
+        <AdminPinModal
+          pinConfigured={pinConfigured}
+          onClose={() => setPinModalOpen(false)}
+          onClaimPin={handleClaimPin}
+          onLoginPin={handleLoginPin}
+        />
+      )}
 
       {/* Title detail modal */}
       {activeDetailTitle && (
@@ -745,10 +740,10 @@ export default function App() {
           libraryItem={library[activeDetailTitle.id]}
           isAdmin={isAdmin}
           onClose={() => setDetailTitleId(null)}
-          onPlay={(t) => handlePlayTitle(t)}
+          onPlay={handlePlayTitle}
           onPlayTrailer={(t) => setPlayerState({ title: t, mode: 'trailer' })}
           onExternalLaunch={handleExternalLaunch}
-          onToggleList={(t) => void handleToggleList(t)}
+          onToggleList={handleToggleList}
           onAdminEditLink={isAdmin ? (t) => setQuickLinkTarget(t) : undefined}
           onAdminEditFull={isAdmin ? (t) => setEditorTarget({ open: true, title: t }) : undefined}
         />
@@ -761,7 +756,7 @@ export default function App() {
           mode={playerState.mode}
           libraryItem={library[playerState.title.id]}
           onClose={() => setPlayerState(null)}
-          onSaveProgress={(prog) => void handleSaveProgress(playerState.title, prog)}
+          onSaveProgress={(prog) => handleSaveProgress(playerState.title, prog)}
         />
       )}
 

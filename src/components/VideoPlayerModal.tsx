@@ -283,7 +283,7 @@ export function VideoPlayerModal({
             </div>
           </>
         ) : mode === 'native' ? (
-          <span>Tu progreso se guarda automáticamente en tu cuenta al pausar o salir.</span>
+          <span>Tu progreso se guarda automáticamente en este navegador al pausar o salir.</span>
         ) : (
           <span>Pulsa Esc para cerrar la vista previa.</span>
         )}
