@@ -689,8 +689,10 @@ export default function App() {
           <MyListView
             titles={publishedTitles}
             library={library}
+            defaultPlaybackMode={settings.defaultPlaybackMode}
             onSelect={(t) => setDetailTitleId(t.id)}
             onPlay={handlePlayTitle}
+            onExternalLaunch={handleExternalLaunch}
             onToggleList={handleToggleList}
             onResetProgress={handleResetProgress}
             onGoExplore={() => setActiveTab('explore')}

@@ -175,7 +175,7 @@ export function AdminSettingsTab({ settings, onSave, onPreviewPalette }: AdminSe
           >
             <option value="native">Reproductor integrado (MP4 / HLS .m3u8)</option>
             <option value="embed">Reproductor embebido (iframe HTTPS)</option>
-            <option value="external">Abrir en nueva pestaña</option>
+            <option value="external">Abrir enlace directamente (nueva pestaña)</option>
           </select>
         </label>
 

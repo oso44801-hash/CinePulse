@@ -226,12 +226,18 @@ export function TitleDetailModal({
                 </button>
               </div>
 
-              {hasWatchLink && (
+              {hasWatchLink && effectiveMode !== 'external' && (
                 <p className="text-xs text-zinc-500 pt-1">
                   {title.serverName ? `Servidor: ${title.serverName} · ` : ''}
                   {PLAYBACK_MODE_LABELS[effectiveMode]}
                 </p>
               )}
+              {hasWatchLink &&
+                effectiveMode === 'external' &&
+                title.serverName &&
+                title.serverName !== 'Servidor Principal' && (
+                  <p className="text-xs text-zinc-500 pt-1">Fuente: {title.serverName}</p>
+                )}
             </div>
           </div>
 

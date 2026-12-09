@@ -1,12 +1,22 @@
-import { BookmarkX, Play, RotateCcw, Star } from 'lucide-react';
-import { formatRating, formatSeconds, type LibraryItem, type TitleRecord } from '../types';
+import { BookmarkX, ExternalLink, Play, RotateCcw, Star } from 'lucide-react';
+import {
+  formatRating,
+  formatSeconds,
+  isSafeMediaUrl,
+  resolvePlaybackMode,
+  type DefaultPlaybackMode,
+  type LibraryItem,
+  type TitleRecord,
+} from '../types';
 import { MediaArtwork } from './MediaArtwork';
 
 interface MyListViewProps {
   titles: TitleRecord[];
   library: Record<string, LibraryItem>;
+  defaultPlaybackMode: DefaultPlaybackMode;
   onSelect: (title: TitleRecord) => void;
   onPlay: (title: TitleRecord) => void;
+  onExternalLaunch: (title: TitleRecord) => void;
   onToggleList: (title: TitleRecord) => void;
   onResetProgress: (title: TitleRecord) => void;
   onGoExplore: () => void;
@@ -15,8 +25,10 @@ interface MyListViewProps {
 export function MyListView({
   titles,
   library,
+  defaultPlaybackMode,
   onSelect,
   onPlay,
+  onExternalLaunch,
   onToggleList,
   onResetProgress,
   onGoExplore,
@@ -72,35 +84,58 @@ export function MyListView({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {inProgress.map(({ entry, title }) => {
                   const pct = Math.min(100, Math.round(entry.progressPercent));
+                  const hasWatchLink = Boolean(title.watchUrl && isSafeMediaUrl(title.watchUrl));
+                  const effectiveMode = resolvePlaybackMode(title.playbackMode, defaultPlaybackMode);
+                  const mediaThumb = (
+                    <>
+                      <MediaArtwork
+                        src={title.backdropUrl || title.posterUrl}
+                        alt={title.title}
+                        title={title.title}
+                        tone={title.accentTone}
+                        variant="backdrop"
+                        className="w-full h-full"
+                        imgClassName="transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                      <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <span className="w-12 h-12 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center">
+                          {hasWatchLink && effectiveMode === 'external' ? (
+                            <ExternalLink className="w-5 h-5" />
+                          ) : (
+                            <Play className="w-5 h-5 fill-current ml-0.5" />
+                          )}
+                        </span>
+                      </span>
+                      <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20">
+                        <div className="h-full bg-[var(--accent)]" style={{ width: `${Math.max(4, pct)}%` }} />
+                      </div>
+                    </>
+                  );
                   return (
                     <article
                       key={title.id}
                       className="group rounded-xl overflow-hidden bg-[#0F1115] border border-white/8 flex flex-col"
                     >
-                      <button
-                        type="button"
-                        onClick={() => (title.watchUrl ? onPlay(title) : onSelect(title))}
-                        className="relative aspect-video w-full overflow-hidden bg-[#10131A] cursor-pointer text-left"
-                      >
-                        <MediaArtwork
-                          src={title.backdropUrl || title.posterUrl}
-                          alt={title.title}
-                          title={title.title}
-                          tone={title.accentTone}
-                          variant="backdrop"
-                          className="w-full h-full"
-                          imgClassName="transition-transform duration-300 group-hover:scale-105"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-                        <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <span className="w-12 h-12 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center">
-                            <Play className="w-5 h-5 fill-current ml-0.5" />
-                          </span>
-                        </span>
-                        <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20">
-                          <div className="h-full bg-[var(--accent)]" style={{ width: `${Math.max(4, pct)}%` }} />
-                        </div>
-                      </button>
+                      {hasWatchLink && effectiveMode === 'external' ? (
+                        <a
+                          href={title.watchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => onExternalLaunch(title)}
+                          className="relative block aspect-video w-full overflow-hidden bg-[#10131A] cursor-pointer text-left"
+                        >
+                          {mediaThumb}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => (hasWatchLink ? onPlay(title) : onSelect(title))}
+                          className="relative aspect-video w-full overflow-hidden bg-[#10131A] cursor-pointer text-left"
+                        >
+                          {mediaThumb}
+                        </button>
+                      )}
                       <div className="p-4 flex items-center justify-between gap-3">
                         <button
                           type="button"

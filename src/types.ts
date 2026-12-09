@@ -96,7 +96,7 @@ export const DEFAULT_SETTINGS: GlobalSettings = {
   announcementText: '',
   announcementEnabled: false,
   accentPalette: 'emerald',
-  defaultPlaybackMode: 'native',
+  defaultPlaybackMode: 'external',
   showContinueWatching: true,
   showTrending: true,
   showNewReleases: true,
@@ -179,7 +179,7 @@ export const PLAYBACK_MODE_LABELS: Record<PlaybackMode, string> = {
   default: 'Según ajuste global',
   native: 'Reproductor integrado (MP4 / HLS)',
   embed: 'Reproductor embebido (iframe)',
-  external: 'Abrir en nueva pestaña',
+  external: 'Abrir enlace directamente',
 };
 
 export const AGE_RATINGS = ['TP', '+7', '+12', '+16', '+18'] as const;
