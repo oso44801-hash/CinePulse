@@ -681,6 +681,10 @@ export default function App() {
             titles={publishedTitles}
             library={library}
             onSelect={(t) => setDetailTitleId(t.id)}
+            onBackHome={() => {
+              setActiveTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 
@@ -696,6 +700,10 @@ export default function App() {
             onToggleList={handleToggleList}
             onResetProgress={handleResetProgress}
             onGoExplore={() => setActiveTab('explore')}
+            onBackHome={() => {
+              setActiveTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 
@@ -705,6 +713,11 @@ export default function App() {
             titles={titles}
             settings={settings}
             envManagedPin={envManagedPin}
+            onBackHome={() => {
+              setActiveTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onLockAdmin={handleLockAdmin}
             onCreateNew={() => setEditorTarget({ open: true, title: null })}
             onEditFull={(t) => setEditorTarget({ open: true, title: t })}
             onEditLink={(t) => setQuickLinkTarget(t)}
@@ -722,7 +735,21 @@ export default function App() {
         )}
       </main>
 
-      <Footer appName={settings.appName} subtitle={settings.subtitle} />
+      <Footer
+        appName={settings.appName}
+        subtitle={settings.subtitle}
+        isAdmin={isAdmin}
+        pinConfigured={pinConfigured}
+        onOpenAdmin={() => {
+          if (isAdmin) {
+            setActiveTab('admin');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else {
+            setPinModalOpen(true);
+          }
+        }}
+        onLockAdmin={handleLockAdmin}
+      />
 
       {/* Admin PIN modal */}
       {pinModalOpen && (
@@ -785,7 +812,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-20 md:bottom-6 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-2xl border transition-opacity ${
+          className={`fixed bottom-32 md:bottom-16 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-2xl border transition-opacity ${
             toast.tone === 'error'
               ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
               : 'bg-[#12161F]/95 border-white/15 text-white'

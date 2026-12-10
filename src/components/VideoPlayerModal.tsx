@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
-import { AlertCircle, Check, ExternalLink, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, ExternalLink, X } from 'lucide-react';
 import {
   isHlsUrl,
   isSafeMediaUrl,
@@ -164,22 +164,32 @@ export function VideoPlayerModal({
       aria-label={`Reproduciendo ${title.title}`}
     >
       {/* Header */}
-      <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-4 pb-3">
-        <div className="min-w-0">
-          <h2 className="font-display text-lg sm:text-xl font-bold text-white truncate">
-            {isTrailer ? `Tráiler · ${title.title}` : title.title}
-          </h2>
-          <p className="text-xs text-zinc-400 truncate">
-            {isTrailer
-              ? 'Vista previa oficial'
-              : `${title.serverName || 'Servidor'} · ${
-                  mode === 'native'
-                    ? isHlsUrl(safeUrl)
-                      ? 'HLS (.m3u8) integrado'
-                      : 'MP4 integrado'
-                    : 'Reproductor embebido'
-                }`}
-          </p>
+      <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-3 pb-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white/12 hover:bg-white/20 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Volver</span>
+          </button>
+          <div className="min-w-0">
+            <h2 className="font-display text-base sm:text-xl font-bold text-white truncate">
+              {isTrailer ? `Tráiler · ${title.title}` : title.title}
+            </h2>
+            <p className="text-xs text-zinc-400 truncate">
+              {isTrailer
+                ? 'Vista previa oficial'
+                : `${title.serverName || 'Servidor'} · ${
+                    mode === 'native'
+                      ? isHlsUrl(safeUrl)
+                        ? 'HLS (.m3u8) integrado'
+                        : 'MP4 integrado'
+                      : 'Reproductor embebido'
+                  }`}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -188,7 +198,7 @@ export function VideoPlayerModal({
               href={safeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/18 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               Abrir enlace
@@ -198,7 +208,7 @@ export function VideoPlayerModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar reproductor"
-            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -257,7 +267,7 @@ export function VideoPlayerModal({
       </div>
 
       {/* Footer helper for embedded playback manual progress */}
-      <div className="max-w-6xl w-full mx-auto pt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
+      <div className="max-w-6xl w-full mx-auto pt-3 pb-10 sm:pb-2 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
         {mode === 'embed' && !isTrailer ? (
           <>
             <span>Los vídeos embebidos no informan su minuto exacto. Marca tu progreso:</span>

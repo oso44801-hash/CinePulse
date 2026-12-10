@@ -1,16 +1,61 @@
+import { Lock, LogOut, ShieldCheck } from 'lucide-react';
+
 interface FooterProps {
   appName: string;
   subtitle: string;
+  isAdmin: boolean;
+  pinConfigured: boolean;
+  onOpenAdmin: () => void;
+  onLockAdmin: () => void;
 }
 
-export function Footer({ appName, subtitle }: FooterProps) {
+export function Footer({
+  appName,
+  subtitle,
+  isAdmin,
+  pinConfigured,
+  onOpenAdmin,
+  onLockAdmin,
+}: FooterProps) {
   return (
-    <footer className="border-t border-white/8 bg-[#07080A] mt-16 pb-20 md:pb-10">
+    <footer className="border-t border-white/8 bg-[#07080A] mt-16 pb-40 md:pb-20">
       <div className="max-w-[1400px] mx-auto px-5 md:px-10 py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-        <div className="space-y-1">
-          <p className="font-display font-bold text-base tracking-tight text-white">{appName}</p>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="font-display font-bold text-base tracking-tight text-white">{appName}</p>
+            {isAdmin ? (
+              <div className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenAdmin}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent-soft)] hover:bg-[var(--accent)]/25 border border-[var(--accent-border)] text-xs font-semibold text-[var(--accent-text)] cursor-pointer transition-colors"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Ir al Panel Admin</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onLockAdmin}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/8 hover:bg-white/15 text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Salir</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#10131A] hover:bg-[#171C26] border border-white/12 text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
+              >
+                <Lock className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+                <span>{pinConfigured ? 'Panel Admin' : 'Crear PIN Admin'}</span>
+              </button>
+            )}
+          </div>
+
           {subtitle && <p className="text-xs text-zinc-500">{subtitle}</p>}
-          <p className="text-xs text-zinc-600 pt-1">
+          <p className="text-xs text-zinc-600 pt-0.5">
             © {new Date().getFullYear()} {appName}. Catálogo gestionado en la nube.
           </p>
         </div>

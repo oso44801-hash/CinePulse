@@ -221,9 +221,10 @@ export function AdminTitleEditorModal({ initial, onClose, onSave }: AdminTitleEd
               type="button"
               onClick={onClose}
               aria-label="Cerrar editor"
-              className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[42px] px-3 py-2 rounded-lg bg-white/8 text-zinc-200 hover:text-white hover:bg-white/15 text-xs font-medium cursor-pointer"
             >
               <X className="w-4 h-4" />
+              <span className="sm:hidden">Volver</span>
             </button>
           </div>
         </div>
@@ -612,18 +613,18 @@ export function AdminTitleEditorModal({ initial, onClose, onSave }: AdminTitleEd
         </div>
 
         {/* Sticky footer */}
-        <div className="sticky bottom-0 bg-[#0D1016]/95 backdrop-blur-md px-6 py-4 border-t border-white/8 flex items-center justify-end gap-3">
+        <div className="sticky bottom-0 bg-[#0D1016]/95 backdrop-blur-md px-6 pt-4 pb-14 sm:pb-4 border-t border-white/8 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-lg text-sm font-medium text-zinc-300 hover:text-white hover:bg-white/8 cursor-pointer"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-medium text-zinc-300 hover:text-white hover:bg-white/8 cursor-pointer"
           >
-            Cancelar
+            Volver
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer"
           >
             {saving ? 'Guardando...' : initial ? 'Guardar cambios' : 'Crear título'}
           </button>

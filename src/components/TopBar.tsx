@@ -22,12 +22,20 @@ export function TopBar({
   onLockAdmin,
   scrolled,
 }: TopBarProps) {
-  const navItems: Array<{ id: AppTab; label: string; icon: typeof Home }> = [
+  const desktopNavItems: Array<{ id: AppTab; label: string; icon: typeof Home }> = [
     { id: 'home', label: 'Inicio', icon: Home },
     { id: 'explore', label: 'Explorar', icon: Compass },
     { id: 'mylist', label: 'Mi Lista', icon: Bookmark },
     ...(isAdmin ? [{ id: 'admin' as AppTab, label: 'Admin', icon: ShieldCheck }] : []),
   ];
+
+  function handleMobileAdminTap() {
+    if (isAdmin) {
+      onSelectTab('admin');
+    } else {
+      onOpenAdminPin();
+    }
+  }
 
   return (
     <>
@@ -38,7 +46,7 @@ export function TopBar({
             : 'bg-gradient-to-b from-[#07080A]/90 via-[#07080A]/45 to-transparent'
         }`}
       >
-        <div className="max-w-[1400px] mx-auto px-5 md:px-10 h-14 md:h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1400px] mx-auto px-5 md:px-10 h-14 md:h-16 flex items-center justify-between gap-6">
           {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
@@ -48,12 +56,12 @@ export function TopBar({
             {appName}
           </button>
 
-          {/* Zone 2: Clean single-line text navigation links */}
+          {/* Zone 2: Clean single-line text navigation links (desktop) */}
           <nav
             aria-label="Navegación principal"
             className="hidden md:flex items-center gap-7 text-sm font-medium"
           >
-            {navItems.map((item) => {
+            {desktopNavItems.map((item) => {
               const active = activeTab === item.id;
               return (
                 <button
@@ -76,13 +84,13 @@ export function TopBar({
             })}
           </nav>
 
-          {/* Zone 3: Single primary action (Admin PIN or Lock Admin) */}
+          {/* Zone 3: Desktop Admin / Lock button (on mobile, Admin lives in the lower dock & footer) */}
           <div className="shrink-0">
             {isAdmin ? (
               <button
                 type="button"
                 onClick={onLockAdmin}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[38px]"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Salir Admin</span>
@@ -91,7 +99,7 @@ export function TopBar({
               <button
                 type="button"
                 onClick={onOpenAdminPin}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Lock className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                 <span>{pinConfigured ? 'Admin' : 'Crear PIN'}</span>
@@ -101,13 +109,19 @@ export function TopBar({
         </div>
       </header>
 
-      {/* Mobile bottom navigation bar (56px) */}
+      {/* Mobile elevated floating navigation dock (lifted clear of bottom badges & gesture bars) */}
       <nav
         aria-label="Navegación móvil"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-[#07080A]/95 backdrop-blur-md border-t border-white/8 grid"
-        style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}
+        className="md:hidden fixed left-3 right-3 z-40 h-16 rounded-2xl bg-[#0B0E14]/95 backdrop-blur-xl border border-white/15 shadow-2xl shadow-black/90 grid grid-cols-4 px-1"
+        style={{ bottom: 'calc(3.25rem + env(safe-area-inset-bottom, 0px))' }}
       >
-        {navItems.map((item) => {
+        {(
+          [
+            { id: 'home', label: 'Inicio', icon: Home },
+            { id: 'explore', label: 'Explorar', icon: Compass },
+            { id: 'mylist', label: 'Mi Lista', icon: Bookmark },
+          ] as const
+        ).map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
@@ -115,15 +129,32 @@ export function TopBar({
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                active ? 'text-[var(--accent-text)]' : 'text-zinc-400'
+              className={`flex flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                active ? 'text-[var(--accent-text)] bg-white/6 font-semibold' : 'text-zinc-300 hover:text-white'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span className="whitespace-nowrap">{item.label}</span>
+              <Icon className="w-5 h-5" />
+              <span className="whitespace-nowrap leading-none">{item.label}</span>
             </button>
           );
         })}
+
+        <button
+          type="button"
+          onClick={handleMobileAdminTap}
+          className={`flex flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === 'admin'
+              ? 'text-[var(--accent-text)] bg-white/6 font-semibold'
+              : isAdmin
+                ? 'text-emerald-300 hover:text-white'
+                : 'text-zinc-300 hover:text-white'
+          }`}
+        >
+          {isAdmin ? <ShieldCheck className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+          <span className="whitespace-nowrap leading-none">
+            {isAdmin ? 'Admin' : pinConfigured ? 'Admin' : 'Crear PIN'}
+          </span>
+        </button>
       </nav>
     </>
   );

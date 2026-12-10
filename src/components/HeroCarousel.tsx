@@ -79,7 +79,7 @@ export function HeroCarousel({
       </div>
 
       {/* Content */}
-      <div className="relative z-10 w-full max-w-[1400px] mx-auto px-5 md:px-10 pb-12 md:pb-16 pt-28">
+      <div className="relative z-10 w-full max-w-[1400px] mx-auto px-5 md:px-10 pb-16 md:pb-20 pt-28">
         <div className="max-w-2xl space-y-4">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-zinc-300">
             <span className="text-[var(--accent-text)] font-semibold">
@@ -176,7 +176,7 @@ export function HeroCarousel({
         {/* Slide navigation controls */}
         {count > 1 && (
           <div className="mt-8 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2" role="tablist" aria-label="Seleccionar destacado">
+            <div className="flex items-center gap-1" role="tablist" aria-label="Seleccionar destacado">
               {titles.map((t, i) => (
                 <button
                   key={t.id}
@@ -185,19 +185,23 @@ export function HeroCarousel({
                   aria-selected={i === safeIndex}
                   aria-label={`Ver destacado ${i + 1}: ${t.title}`}
                   onClick={() => setIndex(i)}
-                  className={`h-1 rounded-full transition-all duration-200 cursor-pointer ${
-                    i === safeIndex ? 'w-9 bg-[var(--accent)]' : 'w-4 bg-white/30 hover:bg-white/55'
-                  }`}
-                />
+                  className="py-2.5 px-1 flex items-center justify-center cursor-pointer"
+                >
+                  <span
+                    className={`h-1.5 rounded-full transition-all duration-200 ${
+                      i === safeIndex ? 'w-10 bg-[var(--accent)]' : 'w-5 bg-white/35 hover:bg-white/60'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
 
-            <div className="hidden sm:flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 aria-label="Anterior destacado"
                 onClick={() => setIndex((prev) => (prev - 1 + count) % count)}
-                className="w-10 h-10 rounded-lg bg-black/45 hover:bg-black/70 border border-white/10 text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-11 h-11 rounded-xl bg-black/55 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -205,7 +209,7 @@ export function HeroCarousel({
                 type="button"
                 aria-label="Siguiente destacado"
                 onClick={() => setIndex((prev) => (prev + 1) % count)}
-                className="w-10 h-10 rounded-lg bg-black/45 hover:bg-black/70 border border-white/10 text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-11 h-11 rounded-xl bg-black/55 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>

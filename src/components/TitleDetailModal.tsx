@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import {
+  ArrowLeft,
   Bookmark,
   Check,
   ExternalLink,
@@ -85,18 +86,29 @@ export function TitleDetailModal({
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-4xl min-h-screen sm:min-h-0 sm:max-h-[92vh] overflow-y-auto sm:rounded-2xl bg-[#0D1016] border border-white/10 shadow-2xl shadow-black/80"
       >
-        {/* Close button */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Cerrar ficha"
-          className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-black/65 hover:bg-black/90 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        {/* Sticky top navigation bar so Volver & Close are always accessible even while scrolling */}
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-gradient-to-b from-[#0D1016]/95 via-[#0D1016]/75 to-transparent pointer-events-none">
+          <button
+            type="button"
+            onClick={onClose}
+            className="pointer-events-auto inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-black/75 hover:bg-black/95 backdrop-blur-md border border-white/18 text-sm font-semibold text-white transition-colors cursor-pointer shadow-lg"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Volver</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar ficha"
+            className="pointer-events-auto w-11 h-11 rounded-full bg-black/75 hover:bg-black/95 backdrop-blur-md border border-white/18 text-white flex items-center justify-center transition-colors cursor-pointer shadow-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
         {/* Panoramic backdrop */}
-        <div className="relative h-64 sm:h-80 md:h-96 w-full overflow-hidden bg-[#10131A]">
+        <div className="relative -mt-[68px] h-64 sm:h-80 md:h-96 w-full overflow-hidden bg-[#10131A]">
           <MediaArtwork
             src={title.backdropUrl || title.posterUrl}
             alt={`Fondo de ${title.title}`}
@@ -106,7 +118,7 @@ export function TitleDetailModal({
             loading="eager"
             className="w-full h-full"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0D1016] via-[#0D1016]/40 to-black/25" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0D1016] via-[#0D1016]/40 to-black/30" />
         </div>
 
         {/* Body */}
@@ -275,7 +287,7 @@ export function TitleDetailModal({
                   <button
                     type="button"
                     onClick={() => onAdminEditLink(title)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#151922] hover:bg-[#1E2430] border border-white/10 text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-lg bg-[#151922] hover:bg-[#1E2430] border border-white/10 text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
                   >
                     <Link2 className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                     Cambiar link de «Ver»
@@ -285,7 +297,7 @@ export function TitleDetailModal({
                   <button
                     type="button"
                     onClick={() => onAdminEditFull(title)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#151922] hover:bg-[#1E2430] border border-white/10 text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-lg bg-[#151922] hover:bg-[#1E2430] border border-white/10 text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Editar ficha completa
@@ -294,6 +306,18 @@ export function TitleDetailModal({
               </div>
             </div>
           )}
+
+          {/* Bottom return button for comfortable one-handed mobile exit */}
+          <div className="border-t border-white/8 pt-5 pb-10 sm:pb-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/10 text-sm font-semibold text-white transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Volver al menú principal</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

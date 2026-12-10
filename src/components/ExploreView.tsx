@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { RotateCcw, Search, Star } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Search, Star } from 'lucide-react';
 import { formatRating, type LibraryItem, type TitleRecord } from '../types';
 import { MediaArtwork } from './MediaArtwork';
 
@@ -7,12 +7,13 @@ interface ExploreViewProps {
   titles: TitleRecord[];
   library: Record<string, LibraryItem>;
   onSelect: (title: TitleRecord) => void;
+  onBackHome: () => void;
 }
 
 type TypeFilter = 'all' | 'movie' | 'series';
 type SortOption = 'recent' | 'rating' | 'year' | 'alpha';
 
-export function ExploreView({ titles, library, onSelect }: ExploreViewProps) {
+export function ExploreView({ titles, library, onSelect, onBackHome }: ExploreViewProps) {
   const [queryText, setQueryText] = useState('');
   const [mediaFilter, setMediaFilter] = useState<TypeFilter>('all');
   const [selectedGenre, setSelectedGenre] = useState<string>('');
@@ -75,7 +76,15 @@ export function ExploreView({ titles, library, onSelect }: ExploreViewProps) {
   return (
     <div className="max-w-[1400px] mx-auto px-5 md:px-10 pt-24 pb-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div className="space-y-1">
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Volver al menú principal</span>
+          </button>
           <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-white">
             Explorar catálogo
           </h1>
