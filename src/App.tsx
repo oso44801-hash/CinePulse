@@ -37,7 +37,7 @@ import {
 } from './types';
 import { TopBar } from './components/TopBar';
 import { HeroCarousel } from './components/HeroCarousel';
-import { ContentRow } from './components/ContentRow';
+import { HomeCatalogFeed } from './components/HomeCatalogFeed';
 import { ExploreView } from './components/ExploreView';
 import { MyListView } from './components/MyListView';
 import { TitleDetailModal } from './components/TitleDetailModal';
@@ -474,13 +474,6 @@ export default function App() {
     );
   }
 
-  const hasAnySectionRow =
-    (settings.showContinueWatching && continueWatchingTitles.length > 0) ||
-    (settings.showTrending && trendingTitles.length > 0) ||
-    (settings.showNewReleases && newReleaseTitles.length > 0) ||
-    (settings.showTop10 && top10Titles.length > 0) ||
-    (settings.showOriginals && originalTitles.length > 0);
-
   return (
     <div className="min-h-screen bg-[#07080A] text-[#F3F4F6] flex flex-col">
       <TopBar
@@ -610,66 +603,22 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="space-y-11 md:space-y-14 pt-8 md:pt-10">
-                  {settings.showContinueWatching && continueWatchingTitles.length > 0 && (
-                    <ContentRow
-                      heading="Seguir viendo"
-                      subtitle="Retoma exactamente donde lo dejaste"
-                      titles={continueWatchingTitles}
-                      variant="continue"
-                      library={library}
-                      onSelect={(t) => setDetailTitleId(t.id)}
-                      onQuickPlay={handlePlayTitle}
-                    />
-                  )}
-
-                  {settings.showTrending && trendingTitles.length > 0 && (
-                    <ContentRow
-                      heading="Tendencias"
-                      titles={trendingTitles}
-                      library={library}
-                      onSelect={(t) => setDetailTitleId(t.id)}
-                    />
-                  )}
-
-                  {settings.showNewReleases && newReleaseTitles.length > 0 && (
-                    <ContentRow
-                      heading="Estrenos"
-                      titles={newReleaseTitles}
-                      library={library}
-                      onSelect={(t) => setDetailTitleId(t.id)}
-                    />
-                  )}
-
-                  {settings.showTop10 && top10Titles.length > 0 && (
-                    <ContentRow
-                      heading="Top 10"
-                      subtitle="Los títulos más destacados del catálogo"
-                      titles={top10Titles}
-                      variant="top10"
-                      library={library}
-                      onSelect={(t) => setDetailTitleId(t.id)}
-                    />
-                  )}
-
-                  {settings.showOriginals && originalTitles.length > 0 && (
-                    <ContentRow
-                      heading="Originales"
-                      titles={originalTitles}
-                      library={library}
-                      onSelect={(t) => setDetailTitleId(t.id)}
-                    />
-                  )}
-
-                  {!hasAnySectionRow && (
-                    <ContentRow
-                      heading="Añadidos recientemente"
-                      titles={publishedTitles}
-                      library={library}
-                      onSelect={(t) => setDetailTitleId(t.id)}
-                    />
-                  )}
-                </div>
+                <HomeCatalogFeed
+                  publishedTitles={publishedTitles}
+                  continueWatchingTitles={continueWatchingTitles}
+                  trendingTitles={trendingTitles}
+                  newReleaseTitles={newReleaseTitles}
+                  top10Titles={top10Titles}
+                  originalTitles={originalTitles}
+                  settings={settings}
+                  library={library}
+                  onSelectTitle={(t) => setDetailTitleId(t.id)}
+                  onQuickPlay={handlePlayTitle}
+                  onOpenExplore={() => {
+                    setActiveTab('explore');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
               </>
             )}
           </div>

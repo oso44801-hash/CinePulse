@@ -59,7 +59,7 @@ export function HeroCarousel({
       aria-label="Destacados"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative w-full min-h-[72vh] md:min-h-[82vh] max-h-[840px] flex items-end overflow-hidden bg-[#07080A]"
+      className="relative w-full min-h-[58vh] sm:min-h-[68vh] md:min-h-[78vh] max-h-[820px] flex items-end overflow-hidden bg-[#07080A]"
     >
       {/* Active backdrop */}
       <div className="absolute inset-0 transition-opacity duration-500">
@@ -79,7 +79,7 @@ export function HeroCarousel({
       </div>
 
       {/* Content */}
-      <div className="relative z-10 w-full max-w-[1400px] mx-auto px-5 md:px-10 pb-16 md:pb-20 pt-28">
+      <div className="relative z-10 w-full max-w-[1400px] mx-auto px-4 sm:px-6 md:px-10 pb-8 sm:pb-14 md:pb-18 pt-24 sm:pt-28">
         <div className="max-w-2xl space-y-4">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-zinc-300">
             <span className="text-[var(--accent-text)] font-semibold">
