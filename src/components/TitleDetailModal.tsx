@@ -125,7 +125,7 @@ export function TitleDetailModal({
         <div className="relative -mt-28 sm:-mt-32 px-5 sm:px-8 pb-8 space-y-6">
           <div className="flex flex-col sm:flex-row gap-6 items-start">
             {/* Poster */}
-            <div className="w-32 sm:w-44 shrink-0 aspect-[2/3] rounded-xl overflow-hidden bg-[#10131A] border border-white/15 shadow-2xl shadow-black/70">
+            <div className="w-32 sm:w-44 shrink-0 aspect-[2/3] cp-card overflow-hidden cp-surface border border-white/15 shadow-2xl shadow-black/70">
               <MediaArtwork
                 src={title.posterUrl || title.backdropUrl}
                 alt={`Póster de ${title.title}`}
@@ -196,7 +196,7 @@ export function TitleDetailModal({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => onExternalLaunch(title)}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-semibold text-sm transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-6 py-3 cp-btn bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-semibold text-sm transition-colors whitespace-nowrap"
                   >
                     <ExternalLink className="w-4 h-4" />
                     <span>{watchButtonLabel}</span>
@@ -206,7 +206,7 @@ export function TitleDetailModal({
                     type="button"
                     disabled={!hasWatchLink}
                     onClick={() => onPlay(title)}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:bg-zinc-800 disabled:text-zinc-500 text-[var(--accent-ink)] font-semibold text-sm transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-6 py-3 cp-btn bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:bg-zinc-800 disabled:text-zinc-500 text-[var(--accent-ink)] font-semibold text-sm transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>{hasWatchLink ? watchButtonLabel : 'Enlace no disponible'}</span>
@@ -217,7 +217,7 @@ export function TitleDetailModal({
                   <button
                     type="button"
                     onClick={() => onPlayTrailer(title)}
-                    className="inline-flex items-center gap-2 px-4 py-3 rounded-lg bg-white/10 hover:bg-white/18 text-white font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-4 py-3 cp-btn bg-white/10 hover:bg-white/18 text-white font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Film className="w-4 h-4" />
                     <span>Tráiler</span>
@@ -227,7 +227,7 @@ export function TitleDetailModal({
                 <button
                   type="button"
                   onClick={() => onToggleList(title)}
-                  className="inline-flex items-center gap-2 px-4 py-3 rounded-lg bg-white/8 hover:bg-white/15 text-zinc-200 hover:text-white font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 py-3 cp-btn bg-white/8 hover:bg-white/15 text-zinc-200 hover:text-white font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {inMyList ? (
                     <Check className="w-4 h-4 text-[var(--accent-text)]" />

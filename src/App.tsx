@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Database, Loader2, Lock, Megaphone, Plus, ShieldAlert } from 'lucide-react';
 import {
   apiBatchCreateTitles,
+  apiBulkPatchTitles,
   apiCreateTitle,
   apiDeleteTitle,
   apiImportBackup,
@@ -26,7 +27,7 @@ import {
 import {
   DEFAULT_SETTINGS,
   resolvePlaybackMode,
-  type AccentPalette,
+  sanitizeHexColor,
   type AppTab,
   type DefaultPlaybackMode,
   type GlobalSettings,
@@ -54,6 +55,48 @@ interface ToastState {
   tone: 'default' | 'error';
 }
 
+function applyCustomAccentVars(rawHex: string) {
+  const hex = sanitizeHexColor(rawHex, '#10b981');
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+
+  const toLinear = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  const ink = luminance > 0.36 ? '#07080a' : '#ffffff';
+
+  const darken = (v: number) => Math.max(0, Math.round(v * 0.84));
+  const lighten = (v: number) => Math.min(255, Math.round(v + (255 - v) * 0.32));
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+
+  const hoverHex = `#${toHex(darken(r))}${toHex(darken(g))}${toHex(darken(b))}`;
+  const textHex =
+    luminance < 0.16
+      ? `#${toHex(lighten(r))}${toHex(lighten(g))}${toHex(lighten(b))}`
+      : hex;
+
+  const root = document.documentElement.style;
+  root.setProperty('--accent', hex);
+  root.setProperty('--accent-hover', hoverHex);
+  root.setProperty('--accent-text', textHex);
+  root.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.16)`);
+  root.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.38)`);
+  root.setProperty('--accent-ink', ink);
+}
+
+function clearCustomAccentVars() {
+  const root = document.documentElement.style;
+  root.removeProperty('--accent');
+  root.removeProperty('--accent-hover');
+  root.removeProperty('--accent-text');
+  root.removeProperty('--accent-soft');
+  root.removeProperty('--accent-border');
+  root.removeProperty('--accent-ink');
+}
+
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -64,7 +107,7 @@ export default function App() {
   const [pinModalOpen, setPinModalOpen] = useState(false);
 
   const [settings, setSettings] = useState<GlobalSettings>(DEFAULT_SETTINGS);
-  const [previewPalette, setPreviewPalette] = useState<AccentPalette | null>(null);
+  const [previewTheme, setPreviewTheme] = useState<Partial<GlobalSettings> | null>(null);
   const [titles, setTitles] = useState<TitleRecord[]>([]);
   const [library, setLibrary] = useState<Record<string, LibraryItem>>(() => loadLocalLibrary());
 
@@ -147,21 +190,40 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Apply dynamic accent palette & document title
-  const effectivePalette = previewPalette || settings.accentPalette || 'emerald';
+  // Apply dynamic accent palette, surfaces, card/button shapes & document title
+  const effectiveTheme = useMemo<GlobalSettings>(
+    () => ({ ...settings, ...(previewTheme || {}) }),
+    [settings, previewTheme],
+  );
+
   useEffect(() => {
-    document.documentElement.dataset.accent = effectivePalette;
-  }, [effectivePalette]);
+    const html = document.documentElement;
+    html.dataset.accent = effectiveTheme.accentPalette || 'emerald';
+    html.dataset.surface = effectiveTheme.surfaceTheme || 'obsidian';
+    html.dataset.cardShape = effectiveTheme.cardShape || 'rounded';
+    html.dataset.btnShape = effectiveTheme.buttonShape || 'rounded';
+    if (effectiveTheme.accentPalette === 'custom') {
+      applyCustomAccentVars(effectiveTheme.customAccentHex);
+    } else {
+      clearCustomAccentVars();
+    }
+  }, [
+    effectiveTheme.accentPalette,
+    effectiveTheme.customAccentHex,
+    effectiveTheme.surfaceTheme,
+    effectiveTheme.cardShape,
+    effectiveTheme.buttonShape,
+  ]);
 
   useEffect(() => {
     document.title = `${settings.appName || 'CinePulse'} — Catálogo de streaming`;
   }, [settings.appName]);
 
   useEffect(() => {
-    if (activeTab !== 'admin' && previewPalette) {
-      setPreviewPalette(null);
+    if (activeTab !== 'admin' && previewTheme) {
+      setPreviewTheme(null);
     }
-  }, [activeTab, previewPalette]);
+  }, [activeTab, previewTheme]);
 
   // Derived published catalog for viewer pages
   const publishedTitles = useMemo(
@@ -235,7 +297,7 @@ export default function App() {
   function handleLockAdmin() {
     setAdminToken(null);
     setIsAdmin(false);
-    setPreviewPalette(null);
+    setPreviewTheme(null);
     setEditorTarget({ open: false, title: null });
     setQuickLinkTarget(null);
     if (activeTab === 'admin') setActiveTab('home');
@@ -342,6 +404,10 @@ export default function App() {
       isTrending: false,
       isNewRelease: false,
       isOriginal: title.isOriginal,
+      isForYou: false,
+      isHiddenGem: false,
+      isShortWatch: title.isShortWatch,
+      isDailyPick: false,
       top10Rank: 0,
       tmdbId: title.tmdbId,
       accentTone: title.accentTone,
@@ -366,6 +432,24 @@ export default function App() {
     setTitles(res.titles);
     if (detailTitleId === title.id) setDetailTitleId(null);
     notify(`«${title.title}» eliminado.`);
+  }
+
+  async function handleBulkPatchTitles(
+    ids: string[],
+    patch: Partial<
+      Pick<
+        TitleRecord,
+        'status' | 'featuredHero' | 'isForYou' | 'isHiddenGem' | 'isShortWatch' | 'isDailyPick' | 'playbackMode'
+      >
+    >,
+  ) {
+    const res = await apiBulkPatchTitles(ids, patch);
+    setTitles(res.titles);
+    if (ids.length === 1) {
+      notify('Curación actualizada.');
+    } else {
+      notify(`Actualizados ${res.updated} títulos.`);
+    }
   }
 
   async function handleSeedSamples() {
@@ -406,14 +490,14 @@ export default function App() {
   async function handleSaveSettings(next: Omit<GlobalSettings, 'updatedBy' | 'updatedAtMs'>) {
     const res = await apiSaveGlobalSettings(next);
     setSettings(res.settings);
-    setPreviewPalette(null);
-    notify('Ajustes globales guardados.');
+    setPreviewTheme(null);
+    notify('Personalización y ajustes guardados.');
   }
 
   // Initial boot screen
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#07080A] flex items-center justify-center gap-3 text-sm text-zinc-400">
+      <div className="min-h-screen cp-app-bg flex items-center justify-center gap-3 text-sm text-zinc-400">
         <Loader2 className="w-5 h-5 animate-spin text-[var(--accent)]" />
         <span>Cargando {settings.appName}...</span>
       </div>
@@ -475,9 +559,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#07080A] text-[#F3F4F6] flex flex-col">
+    <div className="min-h-screen cp-app-bg text-[#F3F4F6] flex flex-col">
       <TopBar
-        appName={settings.appName}
+        appName={effectiveTheme.appName}
         activeTab={activeTab}
         onSelectTab={(tab) => {
           setActiveTab(tab);
@@ -585,7 +669,8 @@ export default function App() {
               <>
                 <HeroCarousel
                   titles={heroTitles}
-                  defaultPlaybackMode={settings.defaultPlaybackMode}
+                  defaultPlaybackMode={effectiveTheme.defaultPlaybackMode}
+                  heroStyle={effectiveTheme.heroStyle}
                   library={library}
                   onPlay={handlePlayTitle}
                   onExternalLaunch={handleExternalLaunch}
@@ -594,11 +679,11 @@ export default function App() {
                 />
 
                 {/* Optional global announcement banner */}
-                {settings.announcementEnabled && settings.announcementText.trim() && (
-                  <div className="max-w-[1400px] mx-auto px-5 md:px-10 pt-6">
-                    <div className="rounded-xl bg-[#0F131B] border border-white/10 px-4 py-3 flex items-center gap-3 text-sm text-zinc-200">
+                {effectiveTheme.announcementEnabled && effectiveTheme.announcementText.trim() && (
+                  <div className="max-w-[1400px] mx-auto px-4 sm:px-6 md:px-10 pt-6">
+                    <div className="cp-card cp-surface border border-white/10 px-4 py-3 flex items-center gap-3 text-sm text-zinc-200">
                       <Megaphone className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
-                      <p className="leading-snug">{settings.announcementText}</p>
+                      <p className="leading-snug">{effectiveTheme.announcementText}</p>
                     </div>
                   </div>
                 )}
@@ -610,12 +695,19 @@ export default function App() {
                   newReleaseTitles={newReleaseTitles}
                   top10Titles={top10Titles}
                   originalTitles={originalTitles}
-                  settings={settings}
+                  settings={effectiveTheme}
                   library={library}
+                  isAdmin={isAdmin}
                   onSelectTitle={(t) => setDetailTitleId(t.id)}
                   onQuickPlay={handlePlayTitle}
+                  onExternalLaunch={handleExternalLaunch}
+                  onToggleList={handleToggleList}
                   onOpenExplore={() => {
                     setActiveTab('explore');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenAdmin={() => {
+                    setActiveTab('admin');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                 />
@@ -660,7 +752,7 @@ export default function App() {
         {activeTab === 'admin' && isAdmin && (
           <AdminPanel
             titles={titles}
-            settings={settings}
+            settings={effectiveTheme}
             envManagedPin={envManagedPin}
             onBackHome={() => {
               setActiveTab('home');
@@ -673,11 +765,12 @@ export default function App() {
             onDuplicate={handleDuplicateTitle}
             onToggleStatus={handleToggleStatus}
             onDelete={handleDeleteTitle}
+            onBulkPatch={handleBulkPatchTitles}
             onSeedSamples={handleSeedSamples}
             onImportSingle={handleImportSingleTmdb}
             onImportBatch={handleImportBatchTmdb}
             onSaveSettings={handleSaveSettings}
-            onPreviewPalette={(p) => setPreviewPalette(p)}
+            onPreviewTheme={(preview) => setPreviewTheme(preview)}
             onChangePin={handleChangePin}
             onImportBackup={handleImportBackup}
           />
@@ -685,8 +778,8 @@ export default function App() {
       </main>
 
       <Footer
-        appName={settings.appName}
-        subtitle={settings.subtitle}
+        appName={effectiveTheme.appName}
+        subtitle={effectiveTheme.subtitle}
         isAdmin={isAdmin}
         pinConfigured={pinConfigured}
         onOpenAdmin={() => {

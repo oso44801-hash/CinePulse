@@ -212,3 +212,24 @@ export function apiSaveGlobalSettings(
     body: JSON.stringify(settings),
   });
 }
+
+export function apiBulkPatchTitles(
+  ids: string[],
+  patch: Partial<{
+    status: TitleStatus;
+    playbackMode: PlaybackMode;
+    featuredHero: boolean;
+    isForYou: boolean;
+    isHiddenGem: boolean;
+    isShortWatch: boolean;
+    isDailyPick: boolean;
+    isTrending: boolean;
+    isNewRelease: boolean;
+  }>,
+): Promise<{ updated: number; titles: TitleRecord[] }> {
+  return request('/api/admin/titles/bulk-patch', {
+    method: 'POST',
+    requireAuth: true,
+    body: JSON.stringify({ ids, patch }),
+  });
+}

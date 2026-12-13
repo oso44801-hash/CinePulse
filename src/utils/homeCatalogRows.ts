@@ -1,4 +1,4 @@
-import type { TitleRecord } from '../types';
+import { isShortRuntimeLabel, type GlobalSettings, type TitleRecord } from '../types';
 
 export interface HomeDynamicRow {
   id: string;
@@ -34,12 +34,6 @@ const MOOD_POOL: MoodDefinition[] = [
     variant: 'wide',
   },
   {
-    id: 'recomendaciones',
-    heading: 'Recomendaciones para ti',
-    subtitle: 'Selección variada del catálogo',
-    variant: 'poster',
-  },
-  {
     id: 'maraton_noche',
     heading: 'Maratón de noche',
     subtitle: 'Suspense, misterio e historias intensas',
@@ -53,12 +47,6 @@ const MOOD_POOL: MoodDefinition[] = [
     subtitle: 'Títulos mejor valorados para descubrir hoy',
     variant: 'wide',
     match: (t) => t.rating >= 7.0 || t.featuredHero || t.isOriginal,
-  },
-  {
-    id: 'al_azar',
-    heading: 'Elección al azar',
-    subtitle: '¿No sabes qué ver? Prueba uno de estos',
-    variant: 'poster',
   },
 ];
 
@@ -151,37 +139,81 @@ export function collectTopGenres(titles: TitleRecord[], limit = 12): string[] {
 }
 
 /**
- * Builds a rich, varied, and randomized list of streaming rows (mood shelves, format shelves,
- * and genre shelves) so users scrolling down on mobile continuously discover content beyond
- * just New Releases and Trending.
+ * Picks today's featured spotlight ("Selección del día"):
+ * 1) Admin manual pick (`settings.dailyPickTitleId`) if published
+ * 2) Deterministic daily rotation over `isDailyPick` titles (or full catalog if none flagged)
  */
+export function pickDailySelection(
+  publishedTitles: TitleRecord[],
+  settings: GlobalSettings,
+): { title: TitleRecord | null; dateLabel: string; isAutomatic: boolean } {
+  const now = new Date();
+  const formatted = new Intl.DateTimeFormat('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  }).format(now);
+  const dateLabel = `Hoy · ${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
+
+  if (publishedTitles.length === 0) {
+    return { title: null, dateLabel, isAutomatic: true };
+  }
+
+  if (settings.dailyPickTitleId) {
+    const manual = publishedTitles.find((t) => t.id === settings.dailyPickTitleId);
+    if (manual) {
+      return { title: manual, dateLabel, isAutomatic: false };
+    }
+  }
+
+  const flagged = publishedTitles.filter((t) => t.isDailyPick);
+  const pool = flagged.length > 0 ? flagged : publishedTitles;
+
+  // Deterministic day hash YYYYMMDD
+  const daySeed =
+    now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  const ordered = [...pool].sort((a, b) => a.id.localeCompare(b.id));
+  const idx = daySeed % ordered.length;
+  return { title: ordered[idx] || ordered[0] || null, dateLabel, isAutomatic: true };
+}
+
+/**
+ * Builds "Ver en minutos" prioritizing admin-tagged `isShortWatch` titles,
+ * supplemented cleanly by short-runtime titles (<= 95 min).
+ */
+export function buildShortWatchList(publishedTitles: TitleRecord[]): TitleRecord[] {
+  const manual = publishedTitles.filter((t) => t.isShortWatch);
+  const seen = new Set(manual.map((t) => t.id));
+  const autoShort = publishedTitles.filter(
+    (t) => !seen.has(t.id) && isShortRuntimeLabel(t.runtimeLabel),
+  );
+  return [...manual, ...autoShort];
+}
+
 export function buildHomeDiscoveryRows(
   publishedTitles: TitleRecord[],
   seed: number,
 ): {
-  topMoodRows: HomeDynamicRow[];
-  midWideRow: HomeDynamicRow | null;
-  bottomCategoryRows: HomeDynamicRow[];
+  extraCategoryRows: HomeDynamicRow[];
   discoveryPool: TitleRecord[];
 } {
   if (publishedTitles.length === 0) {
-    return { topMoodRows: [], midWideRow: null, bottomCategoryRows: [], discoveryPool: [] };
+    return { extraCategoryRows: [], discoveryPool: [] };
   }
 
   const minItemsForRow = publishedTitles.length >= 6 ? 3 : 1;
   const shuffledAll = seededShuffle(publishedTitles, seed);
 
-  // Pick randomized mood shelves
   const shuffledMoods = seededShuffle(MOOD_POOL, seed + 17);
-  const builtMoodRows: HomeDynamicRow[] = [];
+  const extraCategoryRows: HomeDynamicRow[] = [];
 
-  for (let i = 0; i < shuffledMoods.length; i += 1) {
+  for (let i = 0; i < Math.min(2, shuffledMoods.length); i += 1) {
     const def = shuffledMoods[i];
     const pool = def.match ? publishedTitles.filter(def.match) : publishedTitles;
     const effectivePool = pool.length >= minItemsForRow ? pool : publishedTitles;
     const picked = seededShuffle(effectivePool, seed + 101 + i * 31).slice(0, 14);
     if (picked.length > 0) {
-      builtMoodRows.push({
+      extraCategoryRows.push({
         id: `mood_${def.id}`,
         heading: def.heading,
         subtitle: def.subtitle,
@@ -191,24 +223,7 @@ export function buildHomeDiscoveryRows(
     }
   }
 
-  const posterMoods = builtMoodRows.filter((r) => r.variant === 'poster');
-  const wideMoods = builtMoodRows.filter((r) => r.variant === 'wide');
-
-  const topMoodRows = posterMoods.slice(0, 2);
-  const midWideRow = wideMoods[0] || null;
-
-  // Format rows (Películas / Series)
-  const movies = seededShuffle(
-    publishedTitles.filter((t) => t.mediaType === 'movie'),
-    seed + 313,
-  );
-  const series = seededShuffle(
-    publishedTitles.filter((t) => t.mediaType === 'series'),
-    seed + 419,
-  );
-
-  // Dynamic genre rows in randomized order
-  const genreNames = collectTopGenres(publishedTitles, 10);
+  const genreNames = collectTopGenres(publishedTitles, 8);
   const genreRows: HomeDynamicRow[] = [];
   genreNames.forEach((genre, idx) => {
     const matching = publishedTitles.filter((t) => t.genres.includes(genre));
@@ -225,39 +240,12 @@ export function buildHomeDiscoveryRows(
   });
 
   const shuffledGenreRows = seededShuffle(genreRows, seed + 677);
-
-  const bottomCategoryRows: HomeDynamicRow[] = [];
-  if (movies.length >= minItemsForRow) {
-    bottomCategoryRows.push({
-      id: 'format_movies',
-      heading: 'Películas recomendadas',
-      subtitle: 'Cine listo para darle al play',
-      variant: 'poster',
-      titles: movies.slice(0, 14),
-    });
-  }
-  if (shuffledGenreRows[0]) bottomCategoryRows.push(shuffledGenreRows[0]);
-  if (series.length >= minItemsForRow) {
-    bottomCategoryRows.push({
-      id: 'format_series',
-      heading: 'Series para maratonear',
-      subtitle: 'Temporadas y capítulos disponibles',
-      variant: 'wide',
-      titles: series.slice(0, 14),
-    });
-  }
-  if (posterMoods[2]) bottomCategoryRows.push(posterMoods[2]);
-  for (let i = 1; i < shuffledGenreRows.length && bottomCategoryRows.length < 8; i += 1) {
-    bottomCategoryRows.push(shuffledGenreRows[i]);
-  }
-  if (wideMoods[1] && bottomCategoryRows.length < 9) {
-    bottomCategoryRows.push(wideMoods[1]);
+  for (let i = 0; i < Math.min(4, shuffledGenreRows.length); i += 1) {
+    extraCategoryRows.push(shuffledGenreRows[i]);
   }
 
   return {
-    topMoodRows,
-    midWideRow,
-    bottomCategoryRows,
+    extraCategoryRows,
     discoveryPool: shuffledAll,
   };
 }

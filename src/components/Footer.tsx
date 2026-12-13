@@ -18,7 +18,7 @@ export function Footer({
   onLockAdmin,
 }: FooterProps) {
   return (
-    <footer className="border-t border-white/8 bg-[#07080A] mt-16 pb-40 md:pb-20">
+    <footer className="border-t border-white/8 cp-app-bg mt-16 pb-40 md:pb-20">
       <div className="max-w-[1400px] mx-auto px-5 md:px-10 py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">

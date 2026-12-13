@@ -2,15 +2,27 @@ export type MediaType = 'movie' | 'series';
 export type PlaybackMode = 'default' | 'native' | 'embed' | 'external';
 export type DefaultPlaybackMode = 'native' | 'embed' | 'external';
 export type TitleStatus = 'published' | 'draft';
-export type AccentPalette = 'emerald' | 'crimson' | 'amber';
+export type AccentPalette =
+  | 'emerald'
+  | 'crimson'
+  | 'amber'
+  | 'violet'
+  | 'cyan'
+  | 'magenta'
+  | 'gold'
+  | 'custom';
+export type SurfaceTheme = 'obsidian' | 'midnight' | 'graphite' | 'burgundy';
+export type CardShape = 'sharp' | 'rounded' | 'soft';
+export type ButtonShape = 'square' | 'rounded' | 'pill';
+export type HeroStyle = 'full' | 'framed';
+export type RowCardStyle = 'poster' | 'backdrop' | 'mixed';
+export type CardDensity = 'compact' | 'large';
+
 export type AccentTone = 'slate' | 'emerald' | 'crimson' | 'amber';
 export type AppTab = 'home' | 'explore' | 'mylist' | 'admin';
 
 export const PRIMARY_ADMIN_EMAIL = 'sptifi944@gmail.com';
 
-/**
- * Verbatim validation limits synchronized with firebase-blueprint.json & firestore.rules.
- */
 export const LIMITS = {
   idMax: 128,
   idPattern: /^[a-zA-Z0-9_-]+$/,
@@ -30,6 +42,8 @@ export const LIMITS = {
   subtitleMax: 140,
   announcementMax: 280,
   maintenanceMsgMax: 300,
+  sectionLabelMax: 48,
+  dailyPickNoteMax: 220,
   adminLabelMax: 80,
   adminEmailMax: 160,
   displayNameMax: 100,
@@ -38,6 +52,7 @@ export const LIMITS = {
 
 export const LOCAL_ASSET_PATTERN = /^\/src\/assets\/images\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/;
 export const HTTP_URL_PATTERN = /^https?:\/\/[^\s]+$/;
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 export interface TitleRecord {
   id: string;
@@ -62,6 +77,10 @@ export interface TitleRecord {
   isTrending: boolean;
   isNewRelease: boolean;
   isOriginal: boolean;
+  isForYou: boolean;
+  isHiddenGem: boolean;
+  isShortWatch: boolean;
+  isDailyPick: boolean;
   top10Rank: number;
   tmdbId: number;
   accentTone: AccentTone;
@@ -78,12 +97,32 @@ export interface GlobalSettings {
   announcementText: string;
   announcementEnabled: boolean;
   accentPalette: AccentPalette;
+  customAccentHex: string;
+  surfaceTheme: SurfaceTheme;
+  cardShape: CardShape;
+  buttonShape: ButtonShape;
+  heroStyle: HeroStyle;
+  rowCardStyle: RowCardStyle;
+  cardDensity: CardDensity;
   defaultPlaybackMode: DefaultPlaybackMode;
   showContinueWatching: boolean;
+  showForYou: boolean;
+  showHiddenGems: boolean;
+  showRandomNew: boolean;
+  showShortWatch: boolean;
+  showDailyPick: boolean;
+  showExtraDiscovery: boolean;
   showTrending: boolean;
   showNewReleases: boolean;
   showTop10: boolean;
   showOriginals: boolean;
+  labelForYou: string;
+  labelHiddenGems: string;
+  labelRandomNew: string;
+  labelShortWatch: string;
+  labelDailyPick: string;
+  dailyPickTitleId: string;
+  dailyPickNote: string;
   maintenanceMode: boolean;
   maintenanceMessage: string;
   updatedBy: string;
@@ -96,12 +135,32 @@ export const DEFAULT_SETTINGS: GlobalSettings = {
   announcementText: '',
   announcementEnabled: false,
   accentPalette: 'emerald',
+  customAccentHex: '#10b981',
+  surfaceTheme: 'obsidian',
+  cardShape: 'rounded',
+  buttonShape: 'rounded',
+  heroStyle: 'full',
+  rowCardStyle: 'mixed',
+  cardDensity: 'compact',
   defaultPlaybackMode: 'external',
   showContinueWatching: true,
-  showTrending: true,
-  showNewReleases: true,
-  showTop10: true,
-  showOriginals: true,
+  showForYou: true,
+  showHiddenGems: true,
+  showRandomNew: true,
+  showShortWatch: true,
+  showDailyPick: true,
+  showExtraDiscovery: true,
+  showTrending: false,
+  showNewReleases: false,
+  showTop10: false,
+  showOriginals: false,
+  labelForYou: 'Para ti',
+  labelHiddenGems: 'Descubrimientos ocultos',
+  labelRandomNew: 'Algo nuevo',
+  labelShortWatch: 'Ver en minutos',
+  labelDailyPick: 'Selección del día',
+  dailyPickTitleId: '',
+  dailyPickNote: '',
   maintenanceMode: false,
   maintenanceMessage: 'Estamos actualizando el catálogo y los servidores. Volvemos enseguida.',
   updatedBy: '',
@@ -159,7 +218,7 @@ export const ACCENT_PALETTES: PaletteMeta[] = [
     id: 'emerald',
     name: 'Esmeralda',
     swatch: '#10B981',
-    description: 'Verde cinematográfico equilibrado de alto contraste.',
+    description: 'Verde cinematográfico de alto contraste.',
   },
   {
     id: 'crimson',
@@ -173,6 +232,61 @@ export const ACCENT_PALETTES: PaletteMeta[] = [
     swatch: '#F59E0B',
     description: 'Dorado cálido inspirado en proyección clásica.',
   },
+  {
+    id: 'violet',
+    name: 'Violeta',
+    swatch: '#8B5CF6',
+    description: 'Púrpura eléctrico moderno.',
+  },
+  {
+    id: 'cyan',
+    name: 'Cian',
+    swatch: '#06B6D4',
+    description: 'Azul luminoso limpio de ciencia ficción.',
+  },
+  {
+    id: 'magenta',
+    name: 'Fucsia',
+    swatch: '#EC4899',
+    description: 'Neón vibrante ideal para estética nocturna.',
+  },
+  {
+    id: 'gold',
+    name: 'Oro',
+    swatch: '#EAB308',
+    description: 'Amarillo premiación con texto oscuro nítido.',
+  },
+  {
+    id: 'custom',
+    name: 'Personalizado',
+    swatch: '#3B82F6',
+    description: 'Elige cualquier color exacto con el selector.',
+  },
+];
+
+export const SURFACE_THEMES: Array<{
+  id: SurfaceTheme;
+  name: string;
+  bg: string;
+  surface: string;
+  description: string;
+}> = [
+  { id: 'obsidian', name: 'Obsidiana OLED', bg: '#07080A', surface: '#0F1218', description: 'Negro puro profundo.' },
+  { id: 'midnight', name: 'Medianoche', bg: '#060A14', surface: '#0E1526', description: 'Azul nocturno de cine.' },
+  { id: 'graphite', name: 'Grafito Estudio', bg: '#0D0E12', surface: '#171920', description: 'Gris carbón elegante.' },
+  { id: 'burgundy', name: 'Sala Terciopelo', bg: '#10070B', surface: '#1C0D14', description: 'Vino oscuro teatral.' },
+];
+
+export const CARD_SHAPES: Array<{ id: CardShape; label: string; radius: string; previewClass: string }> = [
+  { id: 'sharp', label: 'Recto editorial', radius: '4px', previewClass: 'rounded-[4px]' },
+  { id: 'rounded', label: 'Clásico suave', radius: '12px', previewClass: 'rounded-xl' },
+  { id: 'soft', label: 'Orgánico curvo', radius: '22px', previewClass: 'rounded-[22px]' },
+];
+
+export const BUTTON_SHAPES: Array<{ id: ButtonShape; label: string; radius: string; previewClass: string }> = [
+  { id: 'square', label: 'Rectangular', radius: '6px', previewClass: 'rounded-md' },
+  { id: 'rounded', label: 'Redondeado', radius: '12px', previewClass: 'rounded-xl' },
+  { id: 'pill', label: 'Cápsula', radius: '9999px', previewClass: 'rounded-full' },
 ];
 
 export const PLAYBACK_MODE_LABELS: Record<PlaybackMode, string> = {
@@ -204,6 +318,11 @@ export function sanitizeUrlOrEmpty(raw: string): string {
   return isSafeMediaUrl(trimmed) ? trimmed : '';
 }
 
+export function sanitizeHexColor(raw: string, fallback = '#10b981'): string {
+  const trimmed = String(raw || '').trim();
+  return HEX_COLOR_PATTERN.test(trimmed) ? trimmed.toLowerCase() : fallback;
+}
+
 export function isValidUrlInput(raw: string): boolean {
   const trimmed = raw.trim();
   if (!trimmed) return true;
@@ -219,10 +338,6 @@ export function isHlsUrl(url: string): boolean {
   }
 }
 
-/**
- * Converts standard YouTube/Vimeo watch links into clean HTTPS embed URLs.
- * Returns empty string for non-HTTP(S) schemes to prevent XSS/injection.
- */
 export function toEmbedUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!isSafeMediaUrl(trimmed) || trimmed.startsWith('/')) return '';
@@ -305,6 +420,25 @@ export function formatSeconds(sec: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
+/**
+ * Estimates whether a runtime label qualifies as a short watch ("Ver en minutos", <= 95 min).
+ */
+export function isShortRuntimeLabel(runtimeLabel: string): boolean {
+  const raw = (runtimeLabel || '').trim().toLowerCase();
+  if (!raw) return false;
+  if (raw.includes('corto') || raw.includes('minuto')) return true;
+  const hm = raw.match(/(\d+)\s*h(?:\s*(\d+)\s*m)?/);
+  if (hm) {
+    const mins = Number(hm[1]) * 60 + Number(hm[2] || 0);
+    return mins > 0 && mins <= 95;
+  }
+  const onlyMin = raw.match(/(\d+)\s*min/);
+  if (onlyMin) {
+    return Number(onlyMin[1]) <= 95;
+  }
+  return false;
+}
+
 export function emptyTitleForm(): TitleFormInput {
   return {
     title: '',
@@ -328,6 +462,10 @@ export function emptyTitleForm(): TitleFormInput {
     isTrending: false,
     isNewRelease: true,
     isOriginal: false,
+    isForYou: false,
+    isHiddenGem: false,
+    isShortWatch: false,
+    isDailyPick: false,
     top10Rank: 0,
     tmdbId: 0,
     accentTone: 'slate',

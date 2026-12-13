@@ -96,6 +96,10 @@ function normalizeTitlePayload(input: TitleFormInput) {
     isTrending: Boolean(input.isTrending),
     isNewRelease: Boolean(input.isNewRelease),
     isOriginal: Boolean(input.isOriginal),
+    isForYou: Boolean(input.isForYou),
+    isHiddenGem: Boolean(input.isHiddenGem),
+    isShortWatch: Boolean(input.isShortWatch),
+    isDailyPick: Boolean(input.isDailyPick),
     top10Rank: clampInt(Number(input.top10Rank) || 0, 0, 10),
     tmdbId: clampInt(Number(input.tmdbId) || 0, 0, 999999999),
     accentTone,
@@ -128,6 +132,10 @@ function mapTitleDoc(id: string, data: Record<string, unknown>): TitleRecord {
     isTrending: Boolean(data.isTrending),
     isNewRelease: Boolean(data.isNewRelease),
     isOriginal: Boolean(data.isOriginal),
+    isForYou: Boolean(data.isForYou),
+    isHiddenGem: Boolean(data.isHiddenGem),
+    isShortWatch: Boolean(data.isShortWatch),
+    isDailyPick: Boolean(data.isDailyPick),
     top10Rank: Number(data.top10Rank || 0),
     tmdbId: Number(data.tmdbId || 0),
     accentTone: (['slate', 'emerald', 'crimson', 'amber'].includes(String(data.accentTone))
@@ -198,6 +206,7 @@ export function subscribeSettings(
         : 'native';
 
       onData({
+        ...DEFAULT_SETTINGS,
         appName: String(d.appName || DEFAULT_SETTINGS.appName),
         subtitle: String(d.subtitle ?? DEFAULT_SETTINGS.subtitle),
         announcementText: String(d.announcementText || ''),

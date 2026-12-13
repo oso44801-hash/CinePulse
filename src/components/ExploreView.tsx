@@ -245,7 +245,7 @@ export function ExploreView({ titles, library, onSelect, onBackHome }: ExploreVi
                 <button
                   type="button"
                   onClick={() => onSelect(item)}
-                  className="relative block w-full aspect-[2/3] rounded-xl overflow-hidden bg-[#10131A] border border-white/8 transition-transform duration-200 group-hover:scale-[1.03] cursor-pointer text-left"
+                  className="relative block w-full aspect-[2/3] cp-card overflow-hidden cp-surface border border-white/8 transition-transform duration-200 group-hover:scale-[1.03] cursor-pointer text-left"
                 >
                   <MediaArtwork
                     src={item.posterUrl || item.backdropUrl}

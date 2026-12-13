@@ -4,13 +4,20 @@ import {
   DEFAULT_SETTINGS,
   LIMITS,
   makeSafeDocId,
+  sanitizeHexColor,
   sanitizeUrlOrEmpty,
   type AccentPalette,
   type AccentTone,
+  type ButtonShape,
+  type CardDensity,
+  type CardShape,
   type DefaultPlaybackMode,
   type GlobalSettings,
+  type HeroStyle,
   type MediaType,
   type PlaybackMode,
+  type RowCardStyle,
+  type SurfaceTheme,
   type TitleFormInput,
   type TitleRecord,
   type TitleStatus,
@@ -220,23 +227,74 @@ function normalizeTitleInput(raw: Partial<TitleFormInput>): TitleFormInput {
     isTrending: Boolean(raw.isTrending),
     isNewRelease: Boolean(raw.isNewRelease),
     isOriginal: Boolean(raw.isOriginal),
+    isForYou: Boolean(raw.isForYou),
+    isHiddenGem: Boolean(raw.isHiddenGem),
+    isShortWatch: Boolean(raw.isShortWatch),
+    isDailyPick: Boolean(raw.isDailyPick),
     top10Rank: clampInt(Number(raw.top10Rank) || 0, 0, 10),
     tmdbId: clampInt(Number(raw.tmdbId) || 0, 0, 999999999),
     accentTone,
   };
 }
 
+function normalizeStoredTitle(t: TitleRecord): TitleRecord {
+  return {
+    ...t,
+    isForYou: Boolean(t.isForYou),
+    isHiddenGem: Boolean(t.isHiddenGem),
+    isShortWatch: Boolean(t.isShortWatch),
+    isDailyPick: Boolean(t.isDailyPick),
+  };
+}
+
 function normalizeSettingsInput(raw: Partial<GlobalSettings>): GlobalSettings {
-  const accentPalette: AccentPalette = ['emerald', 'crimson', 'amber'].includes(
-    String(raw.accentPalette),
-  )
+  const validPalettes: AccentPalette[] = [
+    'emerald',
+    'crimson',
+    'amber',
+    'violet',
+    'cyan',
+    'magenta',
+    'gold',
+    'custom',
+  ];
+  const accentPalette: AccentPalette = validPalettes.includes(raw.accentPalette as AccentPalette)
     ? (raw.accentPalette as AccentPalette)
     : 'emerald';
+
+  const validSurfaces: SurfaceTheme[] = ['obsidian', 'midnight', 'graphite', 'burgundy'];
+  const surfaceTheme: SurfaceTheme = validSurfaces.includes(raw.surfaceTheme as SurfaceTheme)
+    ? (raw.surfaceTheme as SurfaceTheme)
+    : 'obsidian';
+
+  const validCardShapes: CardShape[] = ['sharp', 'rounded', 'soft'];
+  const cardShape: CardShape = validCardShapes.includes(raw.cardShape as CardShape)
+    ? (raw.cardShape as CardShape)
+    : 'rounded';
+
+  const validBtnShapes: ButtonShape[] = ['square', 'rounded', 'pill'];
+  const buttonShape: ButtonShape = validBtnShapes.includes(raw.buttonShape as ButtonShape)
+    ? (raw.buttonShape as ButtonShape)
+    : 'rounded';
+
+  const heroStyle: HeroStyle = raw.heroStyle === 'framed' ? 'framed' : 'full';
+  const rowCardStyle: RowCardStyle = ['poster', 'backdrop', 'mixed'].includes(String(raw.rowCardStyle))
+    ? (raw.rowCardStyle as RowCardStyle)
+    : 'mixed';
+  const cardDensity: CardDensity = raw.cardDensity === 'large' ? 'large' : 'compact';
+
   const defaultPlaybackMode: DefaultPlaybackMode = ['native', 'embed', 'external'].includes(
     String(raw.defaultPlaybackMode),
   )
     ? (raw.defaultPlaybackMode as DefaultPlaybackMode)
-    : 'native';
+    : 'external';
+
+  const rawDailyId = String(raw.dailyPickTitleId || '').trim();
+  const dailyPickTitleId =
+    rawDailyId && LIMITS.idPattern.test(rawDailyId) ? rawDailyId.slice(0, LIMITS.idMax) : '';
+
+  const labelOr = (val: unknown, fallback: string) =>
+    (String(val ?? '').trim() || fallback).slice(0, LIMITS.sectionLabelMax);
 
   return {
     appName: (String(raw.appName || '').trim() || DEFAULT_SETTINGS.appName).slice(0, LIMITS.appNameMax),
@@ -244,12 +302,32 @@ function normalizeSettingsInput(raw: Partial<GlobalSettings>): GlobalSettings {
     announcementText: String(raw.announcementText || '').trim().slice(0, LIMITS.announcementMax),
     announcementEnabled: Boolean(raw.announcementEnabled),
     accentPalette,
+    customAccentHex: sanitizeHexColor(String(raw.customAccentHex || DEFAULT_SETTINGS.customAccentHex)),
+    surfaceTheme,
+    cardShape,
+    buttonShape,
+    heroStyle,
+    rowCardStyle,
+    cardDensity,
     defaultPlaybackMode,
     showContinueWatching: raw.showContinueWatching !== false,
-    showTrending: raw.showTrending !== false,
-    showNewReleases: raw.showNewReleases !== false,
-    showTop10: raw.showTop10 !== false,
-    showOriginals: raw.showOriginals !== false,
+    showForYou: raw.showForYou !== false,
+    showHiddenGems: raw.showHiddenGems !== false,
+    showRandomNew: raw.showRandomNew !== false,
+    showShortWatch: raw.showShortWatch !== false,
+    showDailyPick: raw.showDailyPick !== false,
+    showExtraDiscovery: raw.showExtraDiscovery !== false,
+    showTrending: Boolean(raw.showTrending),
+    showNewReleases: Boolean(raw.showNewReleases),
+    showTop10: Boolean(raw.showTop10),
+    showOriginals: Boolean(raw.showOriginals),
+    labelForYou: labelOr(raw.labelForYou, DEFAULT_SETTINGS.labelForYou),
+    labelHiddenGems: labelOr(raw.labelHiddenGems, DEFAULT_SETTINGS.labelHiddenGems),
+    labelRandomNew: labelOr(raw.labelRandomNew, DEFAULT_SETTINGS.labelRandomNew),
+    labelShortWatch: labelOr(raw.labelShortWatch, DEFAULT_SETTINGS.labelShortWatch),
+    labelDailyPick: labelOr(raw.labelDailyPick, DEFAULT_SETTINGS.labelDailyPick),
+    dailyPickTitleId,
+    dailyPickNote: String(raw.dailyPickNote || '').trim().slice(0, LIMITS.dailyPickNoteMax),
     maintenanceMode: Boolean(raw.maintenanceMode),
     maintenanceMessage: (
       String(raw.maintenanceMessage || '').trim() || DEFAULT_SETTINGS.maintenanceMessage
@@ -260,7 +338,9 @@ function normalizeSettingsInput(raw: Partial<GlobalSettings>): GlobalSettings {
 }
 
 function sortTitles(list: TitleRecord[]): TitleRecord[] {
-  return [...list].sort((a, b) => (b.createdAtMs || b.updatedAtMs) - (a.createdAtMs || a.updatedAtMs));
+  return [...list]
+    .map(normalizeStoredTitle)
+    .sort((a, b) => (b.createdAtMs || b.updatedAtMs) - (a.createdAtMs || a.updatedAtMs));
 }
 
 // ─── TMDB Proxy Helpers ──────────────────────────────────────────────────────
@@ -797,6 +877,67 @@ export async function handleApiRequest(
     }
 
     return jsonRes(200, { imported: count, titles: nextTitles, settings: nextSettings });
+  }
+
+  // Bulk patch selected titles (status, home sections, or playbackMode)
+  if (pathname === '/api/admin/titles/bulk-patch' && method === 'POST') {
+    const body = await readJsonBody<{
+      ids?: unknown;
+      patch?: {
+        status?: unknown;
+        playbackMode?: unknown;
+        featuredHero?: unknown;
+        isForYou?: unknown;
+        isHiddenGem?: unknown;
+        isShortWatch?: unknown;
+        isDailyPick?: unknown;
+        isTrending?: unknown;
+        isNewRelease?: unknown;
+      };
+    }>(req);
+    if (!body || !Array.isArray(body.ids) || !body.patch || typeof body.patch !== 'object') {
+      return jsonRes(400, { error: 'Solicitud de edición múltiple inválida.' });
+    }
+    const idSet = new Set(
+      body.ids
+        .map((x) => String(x || '').trim())
+        .filter((x) => x.length > 0 && LIMITS.idPattern.test(x)),
+    );
+    if (idSet.size === 0) {
+      return jsonRes(400, { error: 'Selecciona al menos un título.' });
+    }
+    const patch = body.patch;
+    const existing = await storage.getTitles();
+    const now = Date.now();
+    let updatedCount = 0;
+
+    const next = sortTitles(
+      existing.map((item) => {
+        if (!idSet.has(item.id)) return item;
+        updatedCount += 1;
+        const nextItem: TitleRecord = { ...item, updatedAtMs: now };
+        if (patch.status === 'published' || patch.status === 'draft') {
+          nextItem.status = patch.status;
+        }
+        if (
+          typeof patch.playbackMode === 'string' &&
+          ['default', 'native', 'embed', 'external'].includes(patch.playbackMode)
+        ) {
+          nextItem.playbackMode = patch.playbackMode as PlaybackMode;
+        }
+        if (typeof patch.featuredHero === 'boolean') nextItem.featuredHero = patch.featuredHero;
+        if (typeof patch.isForYou === 'boolean') nextItem.isForYou = patch.isForYou;
+        if (typeof patch.isHiddenGem === 'boolean') nextItem.isHiddenGem = patch.isHiddenGem;
+        if (typeof patch.isShortWatch === 'boolean') nextItem.isShortWatch = patch.isShortWatch;
+        if (typeof patch.isDailyPick === 'boolean') nextItem.isDailyPick = patch.isDailyPick;
+        if (typeof patch.isTrending === 'boolean') nextItem.isTrending = patch.isTrending;
+        if (typeof patch.isNewRelease === 'boolean') nextItem.isNewRelease = patch.isNewRelease;
+        return nextItem;
+      }),
+    );
+
+    await storage.saveTitles(next);
+    return jsonRes(200, { updated: updatedCount, titles: next });
   }
 
   // Single title operations: /api/admin/titles/:id(/link|/status)?

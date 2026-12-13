@@ -1,6 +1,6 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Play, Star } from 'lucide-react';
-import { formatRating, type LibraryItem, type TitleRecord } from '../types';
+import { formatRating, type CardDensity, type LibraryItem, type TitleRecord } from '../types';
 import { MediaArtwork } from './MediaArtwork';
 
 interface ContentRowProps {
@@ -8,10 +8,12 @@ interface ContentRowProps {
   subtitle?: string;
   titles: TitleRecord[];
   variant?: 'poster' | 'top10' | 'continue' | 'wide';
+  cardDensity?: CardDensity;
   library?: Record<string, LibraryItem>;
   onSelect: (title: TitleRecord) => void;
   onQuickPlay?: (title: TitleRecord) => void;
   onSeeAll?: () => void;
+  headerAction?: ReactNode;
 }
 
 export function ContentRow({
@@ -19,14 +21,24 @@ export function ContentRow({
   subtitle,
   titles,
   variant = 'poster',
+  cardDensity = 'compact',
   library,
   onSelect,
   onQuickPlay,
   onSeeAll,
+  headerAction,
 }: ContentRowProps) {
   const railRef = useRef<HTMLDivElement>(null);
 
   if (titles.length === 0) return null;
+
+  const isLarge = cardDensity === 'large';
+  const posterCardWidth = isLarge
+    ? 'w-[160px] sm:w-[196px] md:w-[208px]'
+    : 'w-[138px] sm:w-[170px] md:w-[180px]';
+  const wideCardWidth = isLarge
+    ? 'w-[266px] sm:w-[328px]'
+    : 'w-[240px] sm:w-[294px]';
 
   function scrollByDir(dir: -1 | 1) {
     const el = railRef.current;
@@ -48,6 +60,7 @@ export function ContentRow({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {headerAction}
           {onSeeAll && (
             <button
               type="button"
@@ -62,7 +75,7 @@ export function ContentRow({
               type="button"
               onClick={() => scrollByDir(-1)}
               aria-label={`Desplazar ${heading} a la izquierda`}
-              className="w-9 h-9 rounded-lg bg-[#11141B] hover:bg-[#191E28] border border-white/8 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 cp-btn cp-surface hover:bg-white/12 border border-white/8 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -70,7 +83,7 @@ export function ContentRow({
               type="button"
               onClick={() => scrollByDir(1)}
               aria-label={`Desplazar ${heading} a la derecha`}
-              className="w-9 h-9 rounded-lg bg-[#11141B] hover:bg-[#191E28] border border-white/8 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 cp-btn cp-surface hover:bg-white/12 border border-white/8 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -90,12 +103,12 @@ export function ContentRow({
             return (
               <article
                 key={item.id}
-                className="group w-[238px] sm:w-[292px] shrink-0 space-y-2 snap-start"
+                className={`group ${wideCardWidth} shrink-0 space-y-2 snap-start`}
               >
                 <button
                   type="button"
                   onClick={() => (onQuickPlay && item.watchUrl ? onQuickPlay(item) : onSelect(item))}
-                  className="relative block w-full aspect-video rounded-xl overflow-hidden bg-[#10131A] border border-white/8 transition-transform duration-200 group-hover:scale-[1.02] cursor-pointer text-left"
+                  className="relative block w-full aspect-video cp-card overflow-hidden cp-surface border border-white/8 transition-transform duration-200 group-hover:scale-[1.02] cursor-pointer text-left"
                 >
                   <MediaArtwork
                     src={item.backdropUrl || item.posterUrl}
@@ -142,12 +155,12 @@ export function ContentRow({
             return (
               <article
                 key={item.id}
-                className="group w-[242px] sm:w-[296px] shrink-0 space-y-2 snap-start"
+                className={`group ${wideCardWidth} shrink-0 space-y-2 snap-start`}
               >
                 <button
                   type="button"
                   onClick={() => onSelect(item)}
-                  className="relative block w-full aspect-video rounded-xl overflow-hidden bg-[#10131A] border border-white/8 transition-transform duration-200 group-hover:scale-[1.02] cursor-pointer text-left"
+                  className="relative block w-full aspect-video cp-card overflow-hidden cp-surface border border-white/8 transition-transform duration-200 group-hover:scale-[1.02] cursor-pointer text-left"
                 >
                   <MediaArtwork
                     src={item.backdropUrl || item.posterUrl}
@@ -179,12 +192,17 @@ export function ContentRow({
                         </span>
                       </>
                     )}
-                    {item.genres[0] && (
+                    {item.runtimeLabel ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate">{item.runtimeLabel}</span>
+                      </>
+                    ) : item.genres[0] ? (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="truncate">{item.genres[0]}</span>
                       </>
-                    )}
+                    ) : null}
                   </p>
                 </div>
               </article>
@@ -225,7 +243,7 @@ export function ContentRow({
                   <button
                     type="button"
                     onClick={() => onSelect(item)}
-                    className="relative block w-full aspect-[2/3] rounded-xl overflow-hidden bg-[#10131A] border border-white/10 shadow-xl shadow-black/50 transition-transform duration-200 group-hover:scale-[1.03] cursor-pointer text-left"
+                    className="relative block w-full aspect-[2/3] cp-card overflow-hidden cp-surface border border-white/10 shadow-xl shadow-black/50 transition-transform duration-200 group-hover:scale-[1.03] cursor-pointer text-left"
                   >
                     <MediaArtwork
                       src={item.posterUrl || item.backdropUrl}
@@ -260,11 +278,11 @@ export function ContentRow({
           }
 
           return (
-            <article key={item.id} className="group w-[138px] sm:w-[170px] md:w-[180px] shrink-0 space-y-2 snap-start">
+            <article key={item.id} className={`group ${posterCardWidth} shrink-0 space-y-2 snap-start`}>
               <button
                 type="button"
                 onClick={() => onSelect(item)}
-                className="relative block w-full aspect-[2/3] rounded-xl overflow-hidden bg-[#10131A] border border-white/8 transition-transform duration-200 group-hover:scale-[1.03] cursor-pointer text-left"
+                className="relative block w-full aspect-[2/3] cp-card overflow-hidden cp-surface border border-white/8 transition-transform duration-200 group-hover:scale-[1.03] cursor-pointer text-left"
               >
                 <MediaArtwork
                   src={item.posterUrl || item.backdropUrl}

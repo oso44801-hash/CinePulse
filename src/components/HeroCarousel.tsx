@@ -5,6 +5,7 @@ import {
   isSafeMediaUrl,
   resolvePlaybackMode,
   type DefaultPlaybackMode,
+  type HeroStyle,
   type LibraryItem,
   type TitleRecord,
 } from '../types';
@@ -13,6 +14,7 @@ import { MediaArtwork } from './MediaArtwork';
 interface HeroCarouselProps {
   titles: TitleRecord[];
   defaultPlaybackMode: DefaultPlaybackMode;
+  heroStyle?: HeroStyle;
   library: Record<string, LibraryItem>;
   onPlay: (title: TitleRecord) => void;
   onExternalLaunch: (title: TitleRecord) => void;
@@ -23,6 +25,7 @@ interface HeroCarouselProps {
 export function HeroCarousel({
   titles,
   defaultPlaybackMode,
+  heroStyle = 'full',
   library,
   onPlay,
   onExternalLaunch,
@@ -54,12 +57,18 @@ export function HeroCarousel({
   const watchText =
     resumePct >= 3 && resumePct < 95 ? `Reanudar (${Math.round(resumePct)}%)` : current.watchLabel || 'Ver ahora';
 
-  return (
+  const isFramed = heroStyle === 'framed';
+
+  const heroBody = (
     <section
-      aria-label="Destacados"
+      aria-label="Hero principal"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative w-full min-h-[58vh] sm:min-h-[68vh] md:min-h-[78vh] max-h-[820px] flex items-end overflow-hidden bg-[#07080A]"
+      className={`relative w-full flex items-end overflow-hidden cp-app-bg ${
+        isFramed
+          ? 'min-h-[54vh] sm:min-h-[60vh] md:min-h-[66vh] max-h-[680px] cp-card border border-white/12 shadow-2xl shadow-black/70'
+          : 'min-h-[60vh] sm:min-h-[68vh] md:min-h-[78vh] max-h-[820px]'
+      }`}
     >
       {/* Active backdrop */}
       <div className="absolute inset-0 transition-opacity duration-500">
@@ -74,13 +83,31 @@ export function HeroCarousel({
           className="w-full h-full"
           imgClassName="object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#07080A] via-[#07080A]/68 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/25 to-[#07080A]/45" />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(to right, var(--bg-app) 0%, color-mix(in srgb, var(--bg-app) 70%, transparent) 52%, transparent 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(to top, var(--bg-app) 0%, color-mix(in srgb, var(--bg-app) 35%, transparent) 45%, color-mix(in srgb, var(--bg-app) 45%, transparent) 100%)',
+          }}
+        />
       </div>
 
       {/* Content */}
-      <div className="relative z-10 w-full max-w-[1400px] mx-auto px-4 sm:px-6 md:px-10 pb-8 sm:pb-14 md:pb-18 pt-24 sm:pt-28">
-        <div className="max-w-2xl space-y-4">
+      <div
+        className={`relative z-10 w-full mx-auto ${
+          isFramed
+            ? 'px-5 sm:px-8 md:px-10 pb-7 sm:pb-10 pt-16'
+            : 'max-w-[1400px] px-4 sm:px-6 md:px-10 pb-8 sm:pb-14 md:pb-18 pt-24 sm:pt-28'
+        }`}
+      >
+        <div className="max-w-2xl space-y-3.5 sm:space-y-4">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-zinc-300">
             <span className="text-[var(--accent-text)] font-semibold">
               {current.mediaType === 'series' ? 'Serie destacada' : 'Película destacada'}
@@ -126,14 +153,14 @@ export function HeroCarousel({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
             {hasWatchLink && effectiveMode === 'external' ? (
               <a
                 href={current.watchUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onExternalLaunch(current)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-semibold text-sm transition-colors duration-150 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-6 py-3 cp-btn bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-semibold text-sm transition-colors duration-150 whitespace-nowrap shrink-0"
               >
                 <ExternalLink className="w-4 h-4" />
                 <span>{watchText}</span>
@@ -142,7 +169,7 @@ export function HeroCarousel({
               <button
                 type="button"
                 onClick={() => (hasWatchLink ? onPlay(current) : onOpenDetail(current))}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-semibold text-sm transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-6 py-3 cp-btn bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-semibold text-sm transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>{hasWatchLink ? watchText : 'Sin enlace aún'}</span>
@@ -152,7 +179,7 @@ export function HeroCarousel({
             <button
               type="button"
               onClick={() => onOpenDetail(current)}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white/12 hover:bg-white/20 text-white font-medium text-sm backdrop-blur-sm transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-5 py-3 cp-btn bg-white/12 hover:bg-white/20 text-white font-medium text-sm backdrop-blur-sm transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Info className="w-4 h-4" />
               <span>Detalles</span>
@@ -161,7 +188,7 @@ export function HeroCarousel({
             <button
               type="button"
               onClick={() => onToggleList(current)}
-              className={`inline-flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-4 py-3 cp-btn text-sm font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                 inMyList
                   ? 'bg-white/18 text-white'
                   : 'bg-white/8 hover:bg-white/15 text-zinc-200 hover:text-white'
@@ -175,7 +202,7 @@ export function HeroCarousel({
 
         {/* Slide navigation controls */}
         {count > 1 && (
-          <div className="mt-8 flex items-center justify-between gap-4">
+          <div className="mt-7 sm:mt-8 flex items-center justify-between gap-4">
             <div className="flex items-center gap-1" role="tablist" aria-label="Seleccionar destacado">
               {titles.map((t, i) => (
                 <button
@@ -201,7 +228,7 @@ export function HeroCarousel({
                 type="button"
                 aria-label="Anterior destacado"
                 onClick={() => setIndex((prev) => (prev - 1 + count) % count)}
-                className="w-11 h-11 rounded-xl bg-black/55 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-11 h-11 cp-btn bg-black/55 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -209,7 +236,7 @@ export function HeroCarousel({
                 type="button"
                 aria-label="Siguiente destacado"
                 onClick={() => setIndex((prev) => (prev + 1) % count)}
-                className="w-11 h-11 rounded-xl bg-black/55 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-11 h-11 cp-btn bg-black/55 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -219,4 +246,14 @@ export function HeroCarousel({
       </div>
     </section>
   );
+
+  if (isFramed) {
+    return (
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 md:px-10 pt-20 sm:pt-24">
+        {heroBody}
+      </div>
+    );
+  }
+
+  return heroBody;
 }

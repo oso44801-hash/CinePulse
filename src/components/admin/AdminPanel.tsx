@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { ArrowLeft, Download, Film, KeyRound, LogOut, Settings } from 'lucide-react';
-import type { AccentPalette, GlobalSettings, TitleFormInput, TitleRecord } from '../../types';
+import { ArrowLeft, Download, Film, KeyRound, LogOut, Palette, Sparkles } from 'lucide-react';
+import type { GlobalSettings, TitleFormInput, TitleRecord } from '../../types';
 import { AdminCatalogTab } from './AdminCatalogTab';
+import { AdminCurationTab } from './AdminCurationTab';
 import { AdminTmdbTab } from './AdminTmdbTab';
 import { AdminSettingsTab } from './AdminSettingsTab';
 import { AdminAccessTab } from './AdminAccessTab';
 
-export type AdminSection = 'catalog' | 'tmdb' | 'settings' | 'access';
+export type AdminSection = 'catalog' | 'curation' | 'tmdb' | 'settings' | 'access';
 
 interface AdminPanelProps {
   titles: TitleRecord[];
@@ -20,11 +21,20 @@ interface AdminPanelProps {
   onDuplicate: (title: TitleRecord) => Promise<void>;
   onToggleStatus: (title: TitleRecord) => Promise<void>;
   onDelete: (title: TitleRecord) => Promise<void>;
+  onBulkPatch: (
+    ids: string[],
+    patch: Partial<
+      Pick<
+        TitleRecord,
+        'status' | 'featuredHero' | 'isForYou' | 'isHiddenGem' | 'isShortWatch' | 'isDailyPick' | 'playbackMode'
+      >
+    >,
+  ) => Promise<void>;
   onSeedSamples: () => Promise<void>;
   onImportSingle: (input: TitleFormInput) => Promise<void>;
   onImportBatch: (inputs: TitleFormInput[]) => Promise<number>;
   onSaveSettings: (next: Omit<GlobalSettings, 'updatedBy' | 'updatedAtMs'>) => Promise<void>;
-  onPreviewPalette: (palette: AccentPalette) => void;
+  onPreviewTheme: (preview: Partial<GlobalSettings> | null) => void;
   onChangePin: (currentPin: string, newPin: string, confirmPin: string) => Promise<void>;
   onImportBackup: (payload: {
     titles: Partial<TitleRecord>[];
@@ -45,11 +55,12 @@ export function AdminPanel({
   onDuplicate,
   onToggleStatus,
   onDelete,
+  onBulkPatch,
   onSeedSamples,
   onImportSingle,
   onImportBatch,
   onSaveSettings,
-  onPreviewPalette,
+  onPreviewTheme,
   onChangePin,
   onImportBackup,
 }: AdminPanelProps) {
@@ -58,8 +69,9 @@ export function AdminPanel({
 
   const tabs: Array<{ id: AdminSection; label: string; icon: typeof Film }> = [
     { id: 'catalog', label: 'Catálogo', icon: Film },
+    { id: 'curation', label: 'Curación Inicio', icon: Sparkles },
     { id: 'tmdb', label: 'TMDB', icon: Download },
-    { id: 'settings', label: 'Ajustes globales', icon: Settings },
+    { id: 'settings', label: 'Estilo y Ajustes', icon: Palette },
     { id: 'access', label: 'PIN y Nube', icon: KeyRound },
   ];
 
@@ -92,13 +104,13 @@ export function AdminPanel({
               Panel de administración
             </h1>
             <p className="text-sm text-zinc-400">
-              Gestiona títulos, enlaces de reproducción, importaciones con TMDB y configuración global.
+              Gestiona títulos, curación de Inicio, diseño visual, colores y configuración global.
             </p>
           </div>
 
           <nav
             aria-label="Secciones de administración"
-            className="grid grid-cols-2 sm:flex sm:items-center gap-2"
+            className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2"
           >
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -108,7 +120,7 @@ export function AdminPanel({
                   key={tab.id}
                   type="button"
                   onClick={() => setSection(tab.id)}
-                  className={`inline-flex items-center justify-center sm:justify-start gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`inline-flex items-center justify-center sm:justify-start gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
                       : 'bg-[#10131A] sm:bg-transparent text-zinc-300 hover:text-white hover:bg-white/8 border border-white/10 sm:border-transparent'
@@ -132,8 +144,18 @@ export function AdminPanel({
           onDuplicate={onDuplicate}
           onToggleStatus={onToggleStatus}
           onDelete={onDelete}
+          onBulkPatch={onBulkPatch}
           onSeedSamples={onSeedSamples}
           onOpenTmdb={() => setSection('tmdb')}
+        />
+      )}
+
+      {section === 'curation' && (
+        <AdminCurationTab
+          titles={titles}
+          settings={settings}
+          onSaveSettings={onSaveSettings}
+          onBulkPatch={onBulkPatch}
         />
       )}
 
@@ -149,7 +171,7 @@ export function AdminPanel({
         <AdminSettingsTab
           settings={settings}
           onSave={onSaveSettings}
-          onPreviewPalette={onPreviewPalette}
+          onPreviewTheme={onPreviewTheme}
         />
       )}
 

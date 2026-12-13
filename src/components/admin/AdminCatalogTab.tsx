@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  CheckSquare,
   Copy,
   Database,
   Eye,
   EyeOff,
+  ImageOff,
   Link2,
   Pencil,
   Plus,
   Search,
+  Square,
   Trash2,
+  X,
 } from 'lucide-react';
 import { formatRating, isSafeMediaUrl, type TitleRecord } from '../../types';
 import { MediaArtwork } from '../MediaArtwork';
@@ -21,11 +26,20 @@ interface AdminCatalogTabProps {
   onDuplicate: (title: TitleRecord) => Promise<void>;
   onToggleStatus: (title: TitleRecord) => Promise<void>;
   onDelete: (title: TitleRecord) => Promise<void>;
+  onBulkPatch: (
+    ids: string[],
+    patch: Partial<
+      Pick<
+        TitleRecord,
+        'status' | 'featuredHero' | 'isForYou' | 'isHiddenGem' | 'isShortWatch' | 'isDailyPick' | 'playbackMode'
+      >
+    >,
+  ) => Promise<void>;
   onSeedSamples: () => Promise<void>;
   onOpenTmdb: () => void;
 }
 
-type QuickFilter = 'all' | 'published' | 'draft' | 'nolink';
+type QuickFilter = 'all' | 'published' | 'draft' | 'nolink' | 'noart';
 
 export function AdminCatalogTab({
   titles,
@@ -35,6 +49,7 @@ export function AdminCatalogTab({
   onDuplicate,
   onToggleStatus,
   onDelete,
+  onBulkPatch,
   onSeedSamples,
   onOpenTmdb,
 }: AdminCatalogTabProps) {
@@ -42,18 +57,22 @@ export function AdminCatalogTab({
   const [search, setSearch] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [seeding, setSeeding] = useState(false);
 
   const counts = useMemo(() => {
     let published = 0;
     let draft = 0;
     let nolink = 0;
+    let noart = 0;
     for (const t of titles) {
       if (t.status === 'published') published += 1;
       else draft += 1;
       if (!isSafeMediaUrl(t.watchUrl)) nolink += 1;
+      if (!isSafeMediaUrl(t.posterUrl) && !isSafeMediaUrl(t.backdropUrl)) noart += 1;
     }
-    return { total: titles.length, published, draft, nolink };
+    return { total: titles.length, published, draft, nolink, noart };
   }, [titles]);
 
   const rows = useMemo(() => {
@@ -62,6 +81,9 @@ export function AdminCatalogTab({
       if (filter === 'published' && t.status !== 'published') return false;
       if (filter === 'draft' && t.status !== 'draft') return false;
       if (filter === 'nolink' && isSafeMediaUrl(t.watchUrl)) return false;
+      if (filter === 'noart' && (isSafeMediaUrl(t.posterUrl) || isSafeMediaUrl(t.backdropUrl))) {
+        return false;
+      }
       if (q) {
         const hay = `${t.title} ${t.originalTitle} ${t.serverName} ${t.year}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -69,6 +91,44 @@ export function AdminCatalogTab({
       return true;
     });
   }, [titles, filter, search]);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const visibleSelectedCount = rows.filter((r) => selectedSet.has(r.id)).length;
+  const allVisibleSelected = rows.length > 0 && visibleSelectedCount === rows.length;
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  function toggleSelectAllVisible() {
+    if (allVisibleSelected) {
+      const visibleIds = new Set(rows.map((r) => r.id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.has(id)));
+    } else {
+      const merged = new Set([...selectedIds, ...rows.map((r) => r.id)]);
+      setSelectedIds(Array.from(merged));
+    }
+  }
+
+  async function runBulk(
+    patch: Partial<
+      Pick<
+        TitleRecord,
+        'status' | 'featuredHero' | 'isForYou' | 'isHiddenGem' | 'isShortWatch' | 'isDailyPick' | 'playbackMode'
+      >
+    >,
+  ) {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      await onBulkPatch(selectedIds, patch);
+      setSelectedIds([]);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   async function runSeed() {
     setSeeding(true);
@@ -80,14 +140,18 @@ export function AdminCatalogTab({
   }
 
   return (
-    <div className="space-y-6">
-      {/* KPI strip (single flat elevation, hairline dividers, tabular numbers) */}
+    <div className="space-y-5">
+      {/* KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 border border-white/10 rounded-xl overflow-hidden bg-[#0D1016] divide-y lg:divide-y-0 divide-x divide-white/8">
         {[
           { label: 'Total catálogo', value: counts.total, tone: 'text-white' },
           { label: 'Publicados', value: counts.published, tone: 'text-emerald-400' },
           { label: 'Borradores', value: counts.draft, tone: 'text-amber-300' },
-          { label: 'Sin enlace «Ver»', value: counts.nolink, tone: counts.nolink > 0 ? 'text-rose-400' : 'text-zinc-300' },
+          {
+            label: 'Sin enlace «Ver»',
+            value: counts.nolink,
+            tone: counts.nolink > 0 ? 'text-rose-400' : 'text-zinc-300',
+          },
         ].map((kpi) => (
           <div key={kpi.label} className="px-5 py-4 space-y-1">
             <p className="text-xs text-zinc-400">{kpi.label}</p>
@@ -98,6 +162,41 @@ export function AdminCatalogTab({
         ))}
       </div>
 
+      {/* Catalog Health Audit quick warnings */}
+      {(counts.nolink > 0 || counts.noart > 0) && (
+        <div className="rounded-xl bg-[#0D1016] border border-amber-500/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span className="inline-flex items-center gap-2 text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              Revisión rápida: {counts.nolink > 0 ? `${counts.nolink} sin enlace «Ver»` : ''}
+              {counts.nolink > 0 && counts.noart > 0 ? ' · ' : ''}
+              {counts.noart > 0 ? `${counts.noart} sin portada ni fondo` : ''}
+            </span>
+          </span>
+          <div className="flex items-center gap-2">
+            {counts.nolink > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter('nolink')}
+                className="px-2.5 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-medium cursor-pointer"
+              >
+                Ver sin link
+              </button>
+            )}
+            {counts.noart > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter('noart')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-medium cursor-pointer"
+              >
+                <ImageOff className="w-3 h-3" />
+                <span>Ver sin portada</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Action toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtros rápidos">
@@ -107,6 +206,7 @@ export function AdminCatalogTab({
               { id: 'published', label: `Publicados (${counts.published})` },
               { id: 'draft', label: `Borradores (${counts.draft})` },
               { id: 'nolink', label: `Sin link (${counts.nolink})` },
+              ...(counts.noart > 0 ? [{ id: 'noart' as const, label: `Sin portada (${counts.noart})` }] : []),
             ] as const
           ).map((btn) => (
             <button
@@ -162,6 +262,73 @@ export function AdminCatalogTab({
         </div>
       </div>
 
+      {/* Bulk edit toolbar when >=1 selected */}
+      {selectedIds.length > 0 && (
+        <div className="rounded-xl bg-[#121722] border border-[var(--accent-border)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-white">
+            <span>{selectedIds.length} seleccionados</span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="p-1 rounded text-zinc-400 hover:text-white cursor-pointer"
+              aria-label="Limpiar selección"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void runBulk({ status: 'published' })}
+              className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 font-medium cursor-pointer disabled:opacity-50"
+            >
+              Publicar
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void runBulk({ status: 'draft' })}
+              className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 font-medium cursor-pointer disabled:opacity-50"
+            >
+              Pasar a borrador
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void runBulk({ isForYou: true })}
+              className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-medium cursor-pointer disabled:opacity-50"
+            >
+              + Para ti
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void runBulk({ isHiddenGem: true })}
+              className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-medium cursor-pointer disabled:opacity-50"
+            >
+              + Ocultos
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void runBulk({ isShortWatch: true })}
+              className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-medium cursor-pointer disabled:opacity-50"
+            >
+              + Ver en minutos
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void runBulk({ playbackMode: 'external' })}
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] font-semibold cursor-pointer disabled:opacity-50"
+            >
+              Link directo
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       {rows.length === 0 ? (
         <div className="rounded-xl bg-[#0D1016] border border-white/8 py-16 px-6 text-center space-y-4">
@@ -195,10 +362,24 @@ export function AdminCatalogTab({
         </div>
       ) : (
         <div className="rounded-xl border border-white/10 bg-[#0D1016] overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px]">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
               <tr className="border-b border-white/8 text-[11px] font-medium text-zinc-400">
-                <th className="py-3 px-4">Título</th>
+                <th className="py-3 pl-4 pr-2 w-9">
+                  <button
+                    type="button"
+                    onClick={toggleSelectAllVisible}
+                    aria-label={allVisibleSelected ? 'Deseleccionar todos' : 'Seleccionar todos'}
+                    className="p-1 text-zinc-400 hover:text-white cursor-pointer"
+                  >
+                    {allVisibleSelected ? (
+                      <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" />
+                    ) : (
+                      <Square className="w-4 h-4" />
+                    )}
+                  </button>
+                </th>
+                <th className="py-3 px-3">Título</th>
                 <th className="py-3 px-3">Tipo · Año</th>
                 <th className="py-3 px-3 text-right">Nota</th>
                 <th className="py-3 px-3">Enlace «Ver»</th>
@@ -211,9 +392,29 @@ export function AdminCatalogTab({
                 const hasLink = isSafeMediaUrl(item.watchUrl);
                 const isDeleting = confirmDeleteId === item.id;
                 const isBusy = busyId === item.id;
+                const isSelected = selectedSet.has(item.id);
                 return (
-                  <tr key={item.id} className="hover:bg-white/[0.025] transition-colors">
-                    <td className="py-2.5 px-4">
+                  <tr
+                    key={item.id}
+                    className={`transition-colors ${
+                      isSelected ? 'bg-[var(--accent-soft)]' : 'hover:bg-white/[0.025]'
+                    }`}
+                  >
+                    <td className="py-2.5 pl-4 pr-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleSelect(item.id)}
+                        aria-label={`Seleccionar ${item.title}`}
+                        className="p-1 text-zinc-400 hover:text-white cursor-pointer"
+                      >
+                        {isSelected ? (
+                          <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" />
+                        ) : (
+                          <Square className="w-4 h-4" />
+                        )}
+                      </button>
+                    </td>
+                    <td className="py-2.5 px-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-9 h-12 rounded overflow-hidden bg-zinc-900 border border-white/8 shrink-0">
                           <MediaArtwork
@@ -226,12 +427,13 @@ export function AdminCatalogTab({
                         </div>
                         <div className="min-w-0">
                           <p className="font-medium text-white truncate max-w-[240px]">{item.title}</p>
-                          <p className="text-xs text-zinc-500 truncate max-w-[240px]">
+                          <p className="text-xs text-zinc-500 truncate max-w-[260px]">
                             {[
                               item.featuredHero ? 'Hero' : '',
-                              item.top10Rank > 0 ? `Top #${item.top10Rank}` : '',
-                              item.isTrending ? 'Tendencias' : '',
-                              item.isOriginal ? 'Original' : '',
+                              item.isForYou ? 'Para ti' : '',
+                              item.isHiddenGem ? 'Oculto' : '',
+                              item.isShortWatch ? 'En minutos' : '',
+                              item.isDailyPick ? 'Pool día' : '',
                             ]
                               .filter(Boolean)
                               .join(' · ') || 'Catálogo general'}

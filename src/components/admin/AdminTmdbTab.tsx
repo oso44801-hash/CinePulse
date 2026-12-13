@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   formatRating,
+  isShortRuntimeLabel,
   isValidUrlInput,
   LIMITS,
   PLAYBACK_MODE_LABELS,
@@ -138,6 +139,10 @@ export function AdminTmdbTab({
   const [singleTrending, setSingleTrending] = useState(false);
   const [singleRelease, setSingleRelease] = useState(true);
   const [singleOriginal, setSingleOriginal] = useState(false);
+  const [singleForYou, setSingleForYou] = useState(false);
+  const [singleHiddenGem, setSingleHiddenGem] = useState(false);
+  const [singleShortWatch, setSingleShortWatch] = useState(false);
+  const [singleDailyPick, setSingleDailyPick] = useState(false);
   const [singleSaving, setSingleSaving] = useState(false);
   const [singleErr, setSingleErr] = useState('');
 
@@ -219,6 +224,10 @@ export function AdminTmdbTab({
       setSingleTrending(subMode === 'trending');
       setSingleRelease(full.year >= new Date().getFullYear() - 1);
       setSingleOriginal(false);
+      setSingleForYou(false);
+      setSingleHiddenGem(false);
+      setSingleShortWatch(isShortRuntimeLabel(full.runtimeLabel));
+      setSingleDailyPick(false);
     } catch (err) {
       setSearchError(err instanceof Error ? err.message : 'No se pudieron obtener los detalles.');
     } finally {
@@ -258,6 +267,10 @@ export function AdminTmdbTab({
         isTrending: singleTrending,
         isNewRelease: singleRelease,
         isOriginal: singleOriginal,
+        isForYou: singleForYou,
+        isHiddenGem: singleHiddenGem,
+        isShortWatch: singleShortWatch,
+        isDailyPick: singleDailyPick,
         top10Rank: 0,
         tmdbId: pickedDetail.tmdbId,
         accentTone: 'slate',
@@ -397,6 +410,10 @@ export function AdminTmdbTab({
         isTrending: false,
         isNewRelease: r.year >= new Date().getFullYear() - 1,
         isOriginal: false,
+        isForYou: false,
+        isHiddenGem: false,
+        isShortWatch: isShortRuntimeLabel(r.runtimeLabel),
+        isDailyPick: false,
         top10Rank: 0,
         tmdbId: r.tmdbId,
         accentTone: 'slate',
@@ -1084,7 +1101,7 @@ export function AdminTmdbTab({
                   </label>
                 </div>
 
-                <div className="flex flex-wrap gap-3 pt-1 text-xs text-zinc-300">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs text-zinc-300">
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1092,7 +1109,43 @@ export function AdminTmdbTab({
                       onChange={(e) => setSingleHero(e.target.checked)}
                       className="accent-[var(--accent)]"
                     />
-                    Hero
+                    Hero principal
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={singleForYou}
+                      onChange={(e) => setSingleForYou(e.target.checked)}
+                      className="accent-[var(--accent)]"
+                    />
+                    Para ti
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={singleHiddenGem}
+                      onChange={(e) => setSingleHiddenGem(e.target.checked)}
+                      className="accent-[var(--accent)]"
+                    />
+                    Ocultos
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={singleShortWatch}
+                      onChange={(e) => setSingleShortWatch(e.target.checked)}
+                      className="accent-[var(--accent)]"
+                    />
+                    Ver en minutos
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={singleDailyPick}
+                      onChange={(e) => setSingleDailyPick(e.target.checked)}
+                      className="accent-[var(--accent)]"
+                    />
+                    Pool del día
                   </label>
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input

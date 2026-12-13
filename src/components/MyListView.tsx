@@ -125,7 +125,7 @@ export function MyListView({
                   return (
                     <article
                       key={title.id}
-                      className="group rounded-xl overflow-hidden bg-[#0F1115] border border-white/8 flex flex-col"
+                      className="group cp-card overflow-hidden cp-surface border border-white/8 flex flex-col"
                     >
                       {hasWatchLink && effectiveMode === 'external' ? (
                         <a
@@ -188,7 +188,7 @@ export function MyListView({
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-7">
                 {saved.map(({ title }) => (
                   <article key={title.id} className="group space-y-2">
-                    <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-[#10131A] border border-white/8">
+                    <div className="relative aspect-[2/3] cp-card overflow-hidden cp-surface border border-white/8">
                       <button
                         type="button"
                         onClick={() => onSelect(title)}

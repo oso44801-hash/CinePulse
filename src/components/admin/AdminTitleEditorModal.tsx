@@ -49,6 +49,10 @@ export function AdminTitleEditorModal({ initial, onClose, onSave }: AdminTitleEd
           isTrending: initial.isTrending,
           isNewRelease: initial.isNewRelease,
           isOriginal: initial.isOriginal,
+          isForYou: initial.isForYou,
+          isHiddenGem: initial.isHiddenGem,
+          isShortWatch: initial.isShortWatch,
+          isDailyPick: initial.isDailyPick,
           top10Rank: initial.top10Rank,
           tmdbId: initial.tmdbId,
           accentTone: initial.accentTone,
@@ -564,14 +568,23 @@ export function AdminTitleEditorModal({ initial, onClose, onSave }: AdminTitleEd
 
           {/* Home placement */}
           <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-white">Ubicación en Inicio</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-center">
+            <div>
+              <h3 className="text-sm font-semibold text-white">Ubicación en Inicio</h3>
+              <p className="text-xs text-zinc-400">
+                Elige en qué filas curadas de la pantalla principal aparecerá este título.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 items-center">
               {(
                 [
-                  { key: 'featuredHero', label: 'Carrusel Hero' },
-                  { key: 'isTrending', label: 'Tendencias' },
-                  { key: 'isNewRelease', label: 'Estrenos' },
-                  { key: 'isOriginal', label: 'Originales' },
+                  { key: 'featuredHero', label: 'Hero principal' },
+                  { key: 'isForYou', label: 'Para ti' },
+                  { key: 'isHiddenGem', label: 'Descubrimientos ocultos' },
+                  { key: 'isShortWatch', label: 'Ver en minutos' },
+                  { key: 'isDailyPick', label: 'Pool Selección del día' },
+                  { key: 'isTrending', label: 'Tendencias (extra)' },
+                  { key: 'isNewRelease', label: 'Estrenos (extra)' },
+                  { key: 'isOriginal', label: 'Originales (extra)' },
                 ] as const
               ).map((flag) => (
                 <label
@@ -582,12 +595,12 @@ export function AdminTitleEditorModal({ initial, onClose, onSave }: AdminTitleEd
                     type="checkbox"
                     checked={form[flag.key]}
                     onChange={(e) => setForm({ ...form, [flag.key]: e.target.checked })}
-                    className="accent-[var(--accent)] w-4 h-4"
+                    className="accent-[var(--accent)] w-4 h-4 shrink-0"
                   />
-                  <span>{flag.label}</span>
+                  <span className="leading-tight">{flag.label}</span>
                 </label>
               ))}
-              <label className="block">
+              <label className="block col-span-2 sm:col-span-1">
                 <span className="sr-only">Puesto Top 10</span>
                 <select
                   value={form.top10Rank}
